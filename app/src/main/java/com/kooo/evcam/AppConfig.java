@@ -13,6 +13,7 @@ public class AppConfig {
     
     // 配置项键名
     private static final String KEY_FIRST_LAUNCH = "first_launch";  // 首次启动标记
+    private static final String KEY_FIRST_CAMERA_PREVIEW = "first_camera_preview";  // 首次启动摄像头预览标记（领克07/08专用）
     private static final String KEY_DEVICE_NICKNAME = "device_nickname";  // 设备识别名称（用于日志上传）
     private static final String KEY_AUTO_START_ON_BOOT = "auto_start_on_boot";  // 开机自启动
     private static final String KEY_AUTO_START_RECORDING = "auto_start_recording";  // 启动自动录制
@@ -52,7 +53,7 @@ public class AppConfig {
     
     // 补盲功能全局开关
     private static final String KEY_BLIND_SPOT_GLOBAL_ENABLED = "blind_spot_global_enabled";  // 补盲功能总开关
-    
+
     // 补盲选项配置 (原副屏显示)
     private static final String KEY_SECONDARY_DISPLAY_ENABLED = "secondary_display_enabled";  // 副屏显示开关
     private static final String KEY_SECONDARY_DISPLAY_CAMERA = "secondary_display_camera";    // 副屏显示的摄像头位置
@@ -106,7 +107,7 @@ public class AppConfig {
     private static final String KEY_BLIND_SPOT_CORRECTION_ENABLED = "blind_spot_correction_enabled";
     private static final String KEY_BLIND_SPOT_CORRECTION_PREFIX = "blind_spot_correction_";
     private static final String KEY_BLIND_SPOT_DISCLAIMER_ACCEPTED = "blind_spot_disclaimer_accepted";
-    
+
     // 预览画面矫正配置
     private static final String KEY_PREVIEW_CORRECTION_ENABLED = "preview_correction_enabled";
     private static final String KEY_PREVIEW_CORRECTION_PREFIX = "preview_correction_";
@@ -195,7 +196,8 @@ public class AppConfig {
     
     // 分辨率常量
     public static final String RESOLUTION_DEFAULT = "default";  // 默认（优先1280x800）
-    
+    public static final String RESOLUTION_2560X1600 = "2560x1600";  // 领克07/08默认分辨率
+
     // 码率配置相关键名
     private static final String KEY_BITRATE_LEVEL = "bitrate_level";  // 码率等级
     
@@ -231,29 +233,31 @@ public class AppConfig {
     private static final String KEY_CAMERA_BACK_MIRROR = "camera_back_mirror";  // 后摄像头镜像
     private static final String KEY_CAMERA_LEFT_MIRROR = "camera_left_mirror";  // 左摄像头镜像
     private static final String KEY_CAMERA_RIGHT_MIRROR = "camera_right_mirror";  // 右摄像头镜像
-    
+
     // 摄像头裁剪配置（每个方向的裁剪像素值）
     private static final String KEY_CAMERA_CROP_PREFIX = "camera_crop_";  // 裁剪配置前缀
-    
+
     // 自定义车型自由操控配置
     private static final String KEY_CUSTOM_FREE_CONTROL_ENABLED = "custom_free_control_enabled";  // 自由操控开关
     private static final String KEY_CUSTOM_BUTTON_STYLE = "custom_button_style";  // 按钮样式（standard/multi）
     private static final String KEY_CUSTOM_BUTTON_ORIENTATION = "custom_button_orientation";  // 按钮布局方向（horizontal/vertical）
     private static final String KEY_CUSTOM_LAYOUT_DATA = "custom_layout_data";  // 布局位置数据（JSON格式）
-    
+
     // 按钮样式常量
     public static final String BUTTON_STYLE_STANDARD = "standard";  // 标准按钮（E5风格）
     public static final String BUTTON_STYLE_MULTI = "multi";        // 多按钮（L7-多按钮风格）
-    
+
     // 按钮方向常量
     public static final String BUTTON_ORIENTATION_HORIZONTAL = "horizontal";  // 横版
     public static final String BUTTON_ORIENTATION_VERTICAL = "vertical";      // 竖版
-    
+
     // 版本更新配置
     private static final String KEY_UPDATE_SERVER_URL = "update_server_url";  // 更新服务器地址
     private static final String DEFAULT_UPDATE_SERVER_URL = "https://evcam.suyunkai.top:9568/update/";  // 默认更新服务器
-    
+
     // 车型常量
+    public static final String CAR_MODEL_LYNKCO_07 = "lynkco_07";  // 领克07/08（默认车型）
+    public static final String CAR_MODEL_LYNKCO_08_PLUS = "lynkco_08_plus";  // 领克08加包（4物理摄像头，避开camera0 AVM合成）
     public static final String CAR_MODEL_GALAXY_E5 = "galaxy_e5";  // 银河E5
     public static final String CAR_MODEL_E5_MULTI = "galaxy_e5_multi";  // 银河E5-多按钮
     public static final String CAR_MODEL_L7 = "galaxy_l7";  // 银河L6/L7
@@ -261,7 +265,31 @@ public class AppConfig {
     public static final String CAR_MODEL_PHONE = "phone";  // 手机
     public static final String CAR_MODEL_CUSTOM = "custom";  // 自定义车型
     public static final String CAR_MODEL_XINGHAN_7 = "xinghan_7";  // 26款星舰7
-    
+
+    // 全景摄像头模式配置
+    private static final String KEY_PANORAMA_MODE_ENABLED = "panorama_mode_enabled";  // 全景摄像头模式开关
+    private static final String KEY_PANORAMIC_CAMERA_ID = "panoramic_camera_id";  // 全景摄像头ID
+    private static final String KEY_PANORAMIC_MAPPING_TOP_LEFT = "panoramic_mapping_top_left";  // 左上区域映射
+    private static final String KEY_PANORAMIC_MAPPING_TOP_RIGHT = "panoramic_mapping_top_right";  // 右上区域映射
+    private static final String KEY_PANORAMIC_MAPPING_BOTTOM_LEFT = "panoramic_mapping_bottom_left";  // 左下区域映射
+    private static final String KEY_PANORAMIC_MAPPING_BOTTOM_RIGHT = "panoramic_mapping_bottom_right";  // 右下区域映射
+    private static final String KEY_PANORAMIC_ROTATION_FRONT = "panoramic_rotation_front";  // 前方向旋转角度
+    private static final String KEY_PANORAMIC_ROTATION_BACK = "panoramic_rotation_back";  // 后方向旋转角度
+    private static final String KEY_PANORAMIC_ROTATION_LEFT = "panoramic_rotation_left";  // 左方向旋转角度
+    private static final String KEY_PANORAMIC_ROTATION_RIGHT = "panoramic_rotation_right";  // 右方向旋转角度
+    private static final String KEY_PANORAMIC_FISHEYE_CORRECTION = "panoramic_fisheye_correction";  // 全景模式鱼眼校正开关
+    private static final String KEY_PANORAMIC_FISHEYE_STRENGTH = "panoramic_fisheye_strength";  // 全景模式鱼眼校正强度
+    private static final String KEY_PANORAMIC_LAYOUT_MODE = "panoramic_layout_mode";  // 全景布局模式
+
+    // 全景布局模式常量
+    public static final String PANORAMIC_LAYOUT_GRID = "grid";  // 网格布局（2x2）
+    public static final String PANORAMIC_LAYOUT_HORIZONTAL = "horizontal";  // 水平布局
+    public static final String PANORAMIC_LAYOUT_VERTICAL = "vertical";  // 垂直布局
+
+    // 鱼眼矫正配置
+    private static final String KEY_FISHEYE_CORRECTION_ENABLED = "fisheye_correction_enabled";  // 鱼眼矫正开关
+    private static final String KEY_FISHEYE_CORRECTION_RATIO = "fisheye_correction_ratio";  // 鱼眼矫正比例（0-100）
+
     private final SharedPreferences prefs;
     
     public AppConfig(Context context) {
@@ -286,6 +314,26 @@ public class AppConfig {
         AppLog.d(TAG, "首次启动标记已设置为完成");
     }
     
+    /**
+     * 检查是否为首次启动摄像头预览（领克07/08专用）
+     * @return true 表示首次启动摄像头预览
+     */
+    public boolean isFirstCameraPreview() {
+        // 仅对领克07/08车型有效
+        if (!CAR_MODEL_LYNKCO_07.equals(getCarModel())) {
+            return false;
+        }
+        return prefs.getBoolean(KEY_FIRST_CAMERA_PREVIEW, true);
+    }
+
+    /**
+     * 标记首次启动摄像头预览已完成（领克07/08专用）
+     */
+    public void setFirstCameraPreviewCompleted() {
+        prefs.edit().putBoolean(KEY_FIRST_CAMERA_PREVIEW, false).apply();
+        AppLog.d(TAG, "首次启动摄像头预览标记已设置为完成");
+    }
+
     // ==================== 设备识别名称相关方法 ====================
     
     /**
@@ -439,8 +487,12 @@ public class AppConfig {
             // 强制使用 MediaRecorder 模式
             return false;
         } else {
-            // 自动模式：所有车型默认使用 MediaCodec 模式
-            return true;
+            // 自动模式：领克07/L6/L7 及 L7-多按钮 车型使用 Codec 模式
+            // 领克07 使用全景摄像头模式，不支持 MediaRecorder 直接录制
+            String carModel = getCarModel();
+            return CAR_MODEL_LYNKCO_07.equals(carModel) ||
+                   CAR_MODEL_L7.equals(carModel) ||
+                   CAR_MODEL_L7_MULTI.equals(carModel);
         }
     }
     
@@ -465,10 +517,12 @@ public class AppConfig {
     
     /**
      * 获取目标分辨率
-     * @return 分辨率字符串，默认为 "default"
+     * @return 分辨率字符串，领克07/08默认为 "2560x1600"，其他车型默认为 "default"
      */
     public String getTargetResolution() {
-        return prefs.getString(KEY_TARGET_RESOLUTION, RESOLUTION_DEFAULT);
+        // 领克07/08车型默认使用 2560x1600 分辨率
+        String defaultResolution = CAR_MODEL_LYNKCO_07.equals(getCarModel()) ? RESOLUTION_2560X1600 : RESOLUTION_DEFAULT;
+        return prefs.getString(KEY_TARGET_RESOLUTION, defaultResolution);
     }
     
     /**
@@ -688,10 +742,10 @@ public class AppConfig {
     
     /**
      * 获取车型
-     * @return 车型标识，默认为银河E5
+     * @return 车型标识，默认为领克07/08
      */
     public String getCarModel() {
-        return prefs.getString(KEY_CAR_MODEL, CAR_MODEL_GALAXY_E5);
+        return prefs.getString(KEY_CAR_MODEL, CAR_MODEL_LYNKCO_07);
     }
     
     /**
@@ -721,6 +775,10 @@ public class AppConfig {
         switch (carModel) {
             case CAR_MODEL_PHONE:
                 return 2;  // 手机：2摄
+            case CAR_MODEL_LYNKCO_07:
+                return 1;  // 领克07：1摄（单前置摄像头）
+            case CAR_MODEL_LYNKCO_08_PLUS:
+                return 2;  // 领克08加包：2摄（仅0和6有输出，1/2/4/5无画面；设备maxOpen=2）
             case CAR_MODEL_GALAXY_E5:
             case CAR_MODEL_E5_MULTI:
             case CAR_MODEL_L7:
@@ -790,11 +848,44 @@ public class AppConfig {
     /**
      * 获取摄像头编号
      * @param position 位置（front/back/left/right）
-     * @return 摄像头编号，默认为 -1 表示自动检测
+     * @return 摄像头编号，默认根据车型设置
      */
     public String getCameraId(String position) {
         String key;
         String defaultValue;
+        String carModel = getCarModel();
+
+        // 领克07：只有一个摄像头，编号为0
+        if (CAR_MODEL_LYNKCO_07.equals(carModel)) {
+            switch (position) {
+                case "front":
+                    key = KEY_CAMERA_FRONT_ID;
+                    defaultValue = "0";  // 领克07：唯一摄像头编号0
+                    break;
+                default:
+                    return "-1";  // 领克07只有一个摄像头
+            }
+            return prefs.getString(key, defaultValue);
+        }
+
+        // 领克08加包：1/2/4/5无输出，设备仅支持2路同时打开，使用0(AVM环视)+6(座舱)
+        if (CAR_MODEL_LYNKCO_08_PLUS.equals(carModel)) {
+            switch (position) {
+                case "front":
+                    key = KEY_CAMERA_FRONT_ID;
+                    defaultValue = "0";  // AVM环视（有画面）
+                    break;
+                case "back":
+                    key = KEY_CAMERA_BACK_ID;
+                    defaultValue = "6";  // 座舱摄像头
+                    break;
+                default:
+                    return "-1";  // 仅2摄
+            }
+            return prefs.getString(key, defaultValue);
+        }
+
+        // 其他车型（银河E5等）使用4摄配置
         switch (position) {
             case "front":
                 key = KEY_CAMERA_FRONT_ID;
@@ -960,7 +1051,7 @@ public class AppConfig {
         }
         return prefs.getInt(key, 0);
     }
-    
+
     /**
      * 设置摄像头镜像
      * @param position 摄像头位置（front/back/left/right）
@@ -1360,7 +1451,7 @@ public class AppConfig {
     }
     
     // ==================== 补盲功能全局开关 ====================
-    
+
     /**
      * 设置补盲功能全局开关
      * 关闭时，所有补盲子功能（转向灯联动、主屏悬浮窗、副屏显示、模拟按钮、画面矫正）均不生效
@@ -1370,7 +1461,7 @@ public class AppConfig {
         prefs.edit().putBoolean(KEY_BLIND_SPOT_GLOBAL_ENABLED, enabled).apply();
         AppLog.d(TAG, "补盲功能全局开关: " + (enabled ? "启用" : "禁用"));
     }
-    
+
     /**
      * 获取补盲功能全局开关状态
      * @return true 表示补盲功能已启用
@@ -1378,9 +1469,9 @@ public class AppConfig {
     public boolean isBlindSpotGlobalEnabled() {
         return prefs.getBoolean(KEY_BLIND_SPOT_GLOBAL_ENABLED, false);
     }
-    
+
     // ==================== 补盲选项配置相关方法 (原副屏显示) ====================
-    
+
     /**
      * 设置副屏显示开关
      */
@@ -1388,33 +1479,33 @@ public class AppConfig {
         prefs.edit().putBoolean(KEY_SECONDARY_DISPLAY_ENABLED, enabled).apply();
         AppLog.d(TAG, "副屏显示设置: " + (enabled ? "启用" : "禁用"));
     }
-    
+
     public boolean isSecondaryDisplayEnabled() {
         return prefs.getBoolean(KEY_SECONDARY_DISPLAY_ENABLED, false);
     }
-    
+
     /**
      * 设置副屏显示的摄像头位置
      */
     public void setSecondaryDisplayCamera(String position) {
         prefs.edit().putString(KEY_SECONDARY_DISPLAY_CAMERA, position).apply();
     }
-    
+
     public String getSecondaryDisplayCamera() {
         return prefs.getString(KEY_SECONDARY_DISPLAY_CAMERA, "front");
     }
-    
+
     /**
      * 设置副屏 Display ID
      */
     public void setSecondaryDisplayId(int displayId) {
         prefs.edit().putInt(KEY_SECONDARY_DISPLAY_ID, displayId).apply();
     }
-    
+
     public int getSecondaryDisplayId() {
         return prefs.getInt(KEY_SECONDARY_DISPLAY_ID, 0); // 0 为默认主屏，通常副屏从1开始
     }
-    
+
     /**
      * 设置副屏位置和大小
      */
@@ -1426,52 +1517,52 @@ public class AppConfig {
             .putInt(KEY_SECONDARY_DISPLAY_HEIGHT, height)
             .apply();
     }
-    
+
     public int getSecondaryDisplayX() {
         return prefs.getInt(KEY_SECONDARY_DISPLAY_X, 0);
     }
-    
+
     public int getSecondaryDisplayY() {
         return prefs.getInt(KEY_SECONDARY_DISPLAY_Y, 139);
     }
-    
+
     public int getSecondaryDisplayWidth() {
         return prefs.getInt(KEY_SECONDARY_DISPLAY_WIDTH, 318);
     }
-    
+
     public int getSecondaryDisplayHeight() {
         return prefs.getInt(KEY_SECONDARY_DISPLAY_HEIGHT, 236);
     }
-    
+
     /**
      * 设置副屏旋转角度
      */
     public void setSecondaryDisplayRotation(int rotation) {
         prefs.edit().putInt(KEY_SECONDARY_DISPLAY_ROTATION, rotation).apply();
     }
-    
+
     public int getSecondaryDisplayRotation() {
         return prefs.getInt(KEY_SECONDARY_DISPLAY_ROTATION, 0);
     }
-    
+
     /**
      * 设置是否显示白边框
      */
     public void setSecondaryDisplayBorderEnabled(boolean enabled) {
         prefs.edit().putBoolean(KEY_SECONDARY_DISPLAY_BORDER, enabled).apply();
     }
-    
+
     public boolean isSecondaryDisplayBorderEnabled() {
         return prefs.getBoolean(KEY_SECONDARY_DISPLAY_BORDER, false);
     }
-    
+
     /**
      * 设置屏幕方向
      */
     public void setSecondaryDisplayOrientation(int orientation) {
         prefs.edit().putInt(KEY_SECONDARY_DISPLAY_ORIENTATION, orientation).apply();
     }
-    
+
     public int getSecondaryDisplayOrientation() {
         return prefs.getInt(KEY_SECONDARY_DISPLAY_ORIENTATION, 180);
     }
@@ -2259,9 +2350,332 @@ public class AppConfig {
             default: return "未知";
         }
     }
-    
+
+    // ==================== 全景摄像头模式配置相关方法 ====================
+
+    /**
+     * 设置全景摄像头模式开关
+     * @param enabled true 表示启用全景摄像头模式
+     */
+    public void setPanoramaModeEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_PANORAMA_MODE_ENABLED, enabled).apply();
+        AppLog.d(TAG, "全景摄像头模式设置: " + (enabled ? "启用" : "禁用"));
+    }
+
+    /**
+     * 获取全景摄像头模式开关状态
+     * @return true 表示启用全景摄像头模式
+     */
+    public boolean isPanoramaModeEnabled() {
+        // 领克07单摄像头不需要全景模式，其他多摄车型可以开启
+        boolean defaultValue = false;
+        return prefs.getBoolean(KEY_PANORAMA_MODE_ENABLED, defaultValue);
+    }
+
+    // ==================== 鱼眼矫正配置相关方法 ====================
+
+    /**
+     * 设置鱼眼矫正开关
+     * @param enabled true 表示启用鱼眼矫正
+     */
+    public void setFisheyeCorrectionEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_FISHEYE_CORRECTION_ENABLED, enabled).apply();
+        AppLog.d(TAG, "鱼眼矫正设置: " + (enabled ? "启用" : "禁用"));
+    }
+
+    /**
+     * 获取鱼眼矫正开关状态
+     * @return true 表示启用鱼眼矫正
+     */
+    public boolean isFisheyeCorrectionEnabled() {
+        // 领克07单摄像头不需要鱼眼矫正，其他多摄车型可以开启
+        boolean defaultValue = false;
+        return prefs.getBoolean(KEY_FISHEYE_CORRECTION_ENABLED, defaultValue);
+    }
+
+    /**
+     * 设置鱼眼矫正比例
+     * @param ratio 矫正比例（0-100），50表示50%
+     */
+    public void setFisheyeCorrectionRatio(int ratio) {
+        // 确保比例在有效范围内
+        ratio = Math.max(0, Math.min(100, ratio));
+        prefs.edit().putInt(KEY_FISHEYE_CORRECTION_RATIO, ratio).apply();
+        AppLog.d(TAG, "鱼眼矫正比例设置: " + ratio + "%");
+    }
+
+    /**
+     * 获取鱼眼矫正比例
+     * @return 矫正比例（0-100），默认为50%
+     */
+    public int getFisheyeCorrectionRatio() {
+        // 领克07/08车型默认50%
+        return prefs.getInt(KEY_FISHEYE_CORRECTION_RATIO, 50);
+    }
+
+    /**
+     * 获取鱼眼矫正比例的浮点值（用于实际计算）
+     * @return 矫正比例（0.0-1.0）
+     */
+    public float getFisheyeCorrectionRatioFloat() {
+        return getFisheyeCorrectionRatio() / 100f;
+    }
+
+    // ==================== 全景模式详细配置方法 ====================
+
+    /**
+     * 设置全景摄像头ID
+     * @param cameraId 摄像头ID
+     */
+    public void setPanoramicCameraId(String cameraId) {
+        prefs.edit().putString(KEY_PANORAMIC_CAMERA_ID, cameraId).apply();
+        AppLog.d(TAG, "全景摄像头ID设置: " + cameraId);
+    }
+
+    /**
+     * 获取全景摄像头ID
+     * @return 摄像头ID，默认为"0"
+     */
+    public String getPanoramicCameraId() {
+        return prefs.getString(KEY_PANORAMIC_CAMERA_ID, "0");
+    }
+
+    /**
+     * 设置全景模式区域映射
+     * @param region 区域（top_left/top_right/bottom_left/bottom_right）
+     * @param direction 方向（front/back/left/right）
+     */
+    public void setPanoramicMapping(String region, String direction) {
+        String key;
+        switch (region) {
+            case "top_left":
+                key = KEY_PANORAMIC_MAPPING_TOP_LEFT;
+                break;
+            case "top_right":
+                key = KEY_PANORAMIC_MAPPING_TOP_RIGHT;
+                break;
+            case "bottom_left":
+                key = KEY_PANORAMIC_MAPPING_BOTTOM_LEFT;
+                break;
+            case "bottom_right":
+                key = KEY_PANORAMIC_MAPPING_BOTTOM_RIGHT;
+                break;
+            default:
+                return;
+        }
+        prefs.edit().putString(key, direction).apply();
+        AppLog.d(TAG, "全景映射设置: " + region + " -> " + direction);
+    }
+
+    /**
+     * 获取全景模式区域映射
+     * @param region 区域（top_left/top_right/bottom_left/bottom_right）
+     * @return 方向（front/back/left/right）
+     */
+    public String getPanoramicMapping(String region) {
+        String key;
+        String defaultValue;
+        switch (region) {
+            case "top_left":
+                key = KEY_PANORAMIC_MAPPING_TOP_LEFT;
+                defaultValue = "front";
+                break;
+            case "top_right":
+                key = KEY_PANORAMIC_MAPPING_TOP_RIGHT;
+                defaultValue = "back";
+                break;
+            case "bottom_left":
+                key = KEY_PANORAMIC_MAPPING_BOTTOM_LEFT;
+                defaultValue = "left";
+                break;
+            case "bottom_right":
+                key = KEY_PANORAMIC_MAPPING_BOTTOM_RIGHT;
+                defaultValue = "right";
+                break;
+            default:
+                return "front";
+        }
+        return prefs.getString(key, defaultValue);
+    }
+
+    /**
+     * 根据区域获取全景裁切区域（静态方法）
+     * @param region 区域（top_left/top_right/bottom_left/bottom_right）
+     * @return 裁切区域 [x, y, width, height] 归一化坐标
+     */
+    public static float[] getPanoramicCropRegionByRegion(String region) {
+        switch (region) {
+            case "top_left":
+                return new float[]{0.0f, 0.0f, 0.5f, 0.5f};
+            case "top_right":
+                return new float[]{0.5f, 0.0f, 0.5f, 0.5f};
+            case "bottom_left":
+                return new float[]{0.0f, 0.5f, 0.5f, 0.5f};
+            case "bottom_right":
+                return new float[]{0.5f, 0.5f, 0.5f, 0.5f};
+            default:
+                return new float[]{0.0f, 0.0f, 1.0f, 1.0f};
+        }
+    }
+
+    /**
+     * 根据方向获取全景裁切区域（静态方法）
+     * @param direction 方向（front/back/left/right）
+     * @return 裁切区域 [x, y, width, height] 归一化坐标
+     */
+    public static float[] getPanoramicCropRegion(String direction) {
+        switch (direction) {
+            case "front":
+                return new float[]{0.0f, 0.0f, 0.5f, 0.5f};
+            case "back":
+                return new float[]{0.5f, 0.0f, 0.5f, 0.5f};
+            case "left":
+                return new float[]{0.0f, 0.5f, 0.5f, 0.5f};
+            case "right":
+                return new float[]{0.5f, 0.5f, 0.5f, 0.5f};
+            default:
+                return new float[]{0.0f, 0.0f, 1.0f, 1.0f};
+        }
+    }
+
+    /**
+     * 获取方向对应的裁切区域
+     * @param direction 方向（front/back/left/right）
+     * @return 裁切区域
+     */
+    public float[] getPanoramicCropRegionForPosition(String direction) {
+        return getPanoramicCropRegionByRegion(getPanoramicRegionForDirection(direction));
+    }
+
+    /**
+     * 根据方向获取对应的区域
+     * @param direction 方向（front/back/left/right）
+     * @return 区域（top_left/top_right/bottom_left/bottom_right）
+     */
+    private String getPanoramicRegionForDirection(String direction) {
+        String[] regions = {"top_left", "top_right", "bottom_left", "bottom_right"};
+        for (String region : regions) {
+            if (direction.equals(getPanoramicMapping(region))) {
+                return region;
+            }
+        }
+        // 默认映射
+        switch (direction) {
+            case "front": return "top_left";
+            case "back": return "top_right";
+            case "left": return "bottom_left";
+            case "right": return "bottom_right";
+            default: return "top_left";
+        }
+    }
+
+    /**
+     * 设置全景模式方向旋转角度
+     * @param direction 方向（front/back/left/right）
+     * @param rotation 旋转角度（0/90/180/270）
+     */
+    public void setPanoramicRotation(String direction, int rotation) {
+        String key;
+        switch (direction) {
+            case "front":
+                key = KEY_PANORAMIC_ROTATION_FRONT;
+                break;
+            case "back":
+                key = KEY_PANORAMIC_ROTATION_BACK;
+                break;
+            case "left":
+                key = KEY_PANORAMIC_ROTATION_LEFT;
+                break;
+            case "right":
+                key = KEY_PANORAMIC_ROTATION_RIGHT;
+                break;
+            default:
+                return;
+        }
+        prefs.edit().putInt(key, rotation).apply();
+        AppLog.d(TAG, "全景旋转设置: " + direction + " -> " + rotation + "°");
+    }
+
+    /**
+     * 获取全景模式方向旋转角度
+     * @param direction 方向（front/back/left/right）
+     * @return 旋转角度，默认为0
+     */
+    public int getPanoramicRotation(String direction) {
+        String key;
+        switch (direction) {
+            case "front":
+                key = KEY_PANORAMIC_ROTATION_FRONT;
+                break;
+            case "back":
+                key = KEY_PANORAMIC_ROTATION_BACK;
+                break;
+            case "left":
+                key = KEY_PANORAMIC_ROTATION_LEFT;
+                break;
+            case "right":
+                key = KEY_PANORAMIC_ROTATION_RIGHT;
+                break;
+            default:
+                return 0;
+        }
+        return prefs.getInt(key, 0);
+    }
+
+    /**
+     * 设置全景模式鱼眼校正开关
+     * @param enabled true 表示启用
+     */
+    public void setPanoramicFisheyeCorrection(boolean enabled) {
+        prefs.edit().putBoolean(KEY_PANORAMIC_FISHEYE_CORRECTION, enabled).apply();
+        AppLog.d(TAG, "全景鱼眼校正: " + (enabled ? "启用" : "禁用"));
+    }
+
+    /**
+     * 获取全景模式鱼眼校正开关状态
+     * @return true 表示启用
+     */
+    public boolean isPanoramicFisheyeCorrectionEnabled() {
+        return prefs.getBoolean(KEY_PANORAMIC_FISHEYE_CORRECTION, false);
+    }
+
+    /**
+     * 设置全景模式鱼眼校正强度
+     * @param strength 强度（0-100）
+     */
+    public void setPanoramicFisheyeStrength(int strength) {
+        strength = Math.max(0, Math.min(100, strength));
+        prefs.edit().putInt(KEY_PANORAMIC_FISHEYE_STRENGTH, strength).apply();
+        AppLog.d(TAG, "全景鱼眼校正强度: " + strength);
+    }
+
+    /**
+     * 获取全景模式鱼眼校正强度
+     * @return 强度（0-100），默认50
+     */
+    public int getPanoramicFisheyeStrength() {
+        return prefs.getInt(KEY_PANORAMIC_FISHEYE_STRENGTH, 50);
+    }
+
+    /**
+     * 设置全景布局模式
+     * @param mode 布局模式（grid/horizontal/vertical）
+     */
+    public void setPanoramicLayoutMode(String mode) {
+        prefs.edit().putString(KEY_PANORAMIC_LAYOUT_MODE, mode).apply();
+        AppLog.d(TAG, "全景布局模式: " + mode);
+    }
+
+    /**
+     * 获取全景布局模式
+     * @return 布局模式，默认为grid
+     */
+    public String getPanoramicLayoutMode() {
+        return prefs.getString(KEY_PANORAMIC_LAYOUT_MODE, PANORAMIC_LAYOUT_GRID);
+    }
+
     // ==================== 自定义车型自由操控配置相关方法 ====================
-    
+
     /**
      * 设置自由操控开关
      * @param enabled true 表示启用自由操控
@@ -2270,7 +2684,7 @@ public class AppConfig {
         prefs.edit().putBoolean(KEY_CUSTOM_FREE_CONTROL_ENABLED, enabled).apply();
         AppLog.d(TAG, "自由操控设置: " + (enabled ? "启用" : "禁用"));
     }
-    
+
     /**
      * 获取自由操控开关状态
      * @return true 表示启用自由操控
@@ -2278,7 +2692,7 @@ public class AppConfig {
     public boolean isCustomFreeControlEnabled() {
         return prefs.getBoolean(KEY_CUSTOM_FREE_CONTROL_ENABLED, false);
     }
-    
+
     /**
      * 设置按钮样式
      * @param style 按钮样式（BUTTON_STYLE_STANDARD / BUTTON_STYLE_MULTI）
@@ -2287,7 +2701,7 @@ public class AppConfig {
         prefs.edit().putString(KEY_CUSTOM_BUTTON_STYLE, style).apply();
         AppLog.d(TAG, "按钮样式设置: " + style);
     }
-    
+
     /**
      * 获取按钮样式
      * @return 按钮样式，默认为标准按钮
@@ -2295,7 +2709,7 @@ public class AppConfig {
     public String getCustomButtonStyle() {
         return prefs.getString(KEY_CUSTOM_BUTTON_STYLE, BUTTON_STYLE_STANDARD);
     }
-    
+
     /**
      * 设置按钮布局方向
      * @param orientation 方向（BUTTON_ORIENTATION_HORIZONTAL / BUTTON_ORIENTATION_VERTICAL）
@@ -2304,7 +2718,7 @@ public class AppConfig {
         prefs.edit().putString(KEY_CUSTOM_BUTTON_ORIENTATION, orientation).apply();
         AppLog.d(TAG, "按钮布局方向设置: " + orientation);
     }
-    
+
     /**
      * 获取按钮布局方向
      * @return 布局方向，默认为横版
@@ -2312,7 +2726,7 @@ public class AppConfig {
     public String getCustomButtonOrientation() {
         return prefs.getString(KEY_CUSTOM_BUTTON_ORIENTATION, BUTTON_ORIENTATION_HORIZONTAL);
     }
-    
+
     /**
      * 保存自定义布局数据（JSON格式）
      * @param layoutDataJson 布局数据JSON字符串
@@ -2321,7 +2735,7 @@ public class AppConfig {
         prefs.edit().putString(KEY_CUSTOM_LAYOUT_DATA, layoutDataJson).apply();
         AppLog.d(TAG, "自定义布局数据已保存");
     }
-    
+
     /**
      * 获取自定义布局数据
      * @return 布局数据JSON字符串，如果未设置返回null
@@ -2329,7 +2743,7 @@ public class AppConfig {
     public String getCustomLayoutData() {
         return prefs.getString(KEY_CUSTOM_LAYOUT_DATA, null);
     }
-    
+
     /**
      * 清除自定义布局数据
      */
@@ -2337,7 +2751,7 @@ public class AppConfig {
         prefs.edit().remove(KEY_CUSTOM_LAYOUT_DATA).apply();
         AppLog.d(TAG, "自定义布局数据已清除");
     }
-    
+
     /**
      * 根据旋转角度计算实际显示比例
      * @param width 原始宽度
@@ -2352,7 +2766,7 @@ public class AppConfig {
         }
         return new int[]{width, height};
     }
-    
+
     /**
      * 获取按钮样式的显示名称
      */
@@ -2362,7 +2776,7 @@ public class AppConfig {
         }
         return "标准";
     }
-    
+
     /**
      * 获取按钮方向的显示名称
      */
@@ -2372,9 +2786,9 @@ public class AppConfig {
         }
         return "横版";
     }
-    
+
     // ==================== 版本更新配置相关方法 ====================
-    
+
     /**
      * 设置更新服务器地址
      * @param url 服务器地址（如 https://example.com/update/）
@@ -2388,7 +2802,7 @@ public class AppConfig {
             AppLog.d(TAG, "更新服务器地址设置: " + url.trim());
         }
     }
-    
+
     /**
      * 获取更新服务器地址
      * @return 服务器地址，默认为官方更新服务器
@@ -2400,7 +2814,7 @@ public class AppConfig {
         }
         return url;
     }
-    
+
     /**
      * 检查是否已配置更新服务器
      * @return true 表示已配置

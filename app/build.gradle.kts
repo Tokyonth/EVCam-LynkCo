@@ -23,7 +23,6 @@ android {
         versionCode = 20
         versionName = "1.0.7-test-02081226"
 
-
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -48,7 +47,6 @@ android {
             assets.srcDir("../assets")
         }
     }
-
 }
 
 dependencies {

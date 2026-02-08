@@ -64,7 +64,7 @@ import java.util.concurrent.TimeUnit;
 public class MainActivity extends AppCompatActivity implements WechatRemoteManager.CommandExecutor {
     private static final String TAG = "MainActivity";
     private static final int REQUEST_PERMISSIONS = 100;
-    
+
     // 静态实例引用（用于悬浮窗等外部组件访问）
     private static MainActivity instance;
 
@@ -88,6 +88,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
     }
 
     private AutoFitTextureView textureFront, textureBack, textureLeft, textureRight;
+    private AutoFitTextureView textureMain;  // 领克07专用：中间主画面
     private final java.util.Map<String, android.graphics.Matrix> previewBaseTransforms = new java.util.HashMap<>();
     private PreviewCorrectionFloatingWindow previewCorrectionFloatingWindow;
 
@@ -104,6 +105,13 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
     private Button btnStartRecord, btnExit, btnTakePhoto;
     private MultiCameraManager cameraManager;
 
+    // ==================== 领克07 5镜头交互相关 ====================
+    private boolean isLynkCo07Layout = false;  // 是否使用领克07专用布局
+    private String currentMainViewType = "full";  // 当前主画面类型：full/front/back/left/right
+    private TextView labelMain;  // 主画面标签
+    private View previewTopLeftContainer, previewTopRightContainer;
+    private View previewBottomLeftContainer, previewBottomRightContainer;
+
     public MultiCameraManager getCameraManager() {
         if (cameraManager == null) {
             cameraManager = com.kooo.evcam.camera.CameraManagerHolder.getInstance().getCameraManager();
@@ -119,7 +127,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
     private boolean pendingRemoteCommand = false;  // 是否有待处理的远程命令
     private boolean isRemoteWakeUp = false;  // 是否是远程命令唤醒的（用于完成后自动退回后台）
     private boolean hasBeenResumedOnce = false;  // Activity 是否已经完全恢复过一次（用于区分新创建和已存在）
-    
+
     // 防双击保护
     private long lastRecordButtonClickTime = 0;  // 上次点击录制按钮的时间
     private static final long RECORD_BUTTON_CLICK_INTERVAL = 1000;  // 最小点击间隔（1秒）
@@ -136,7 +144,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
     private android.os.Handler autoRecordingCheckHandler;  // 定时检查 Handler
     private Runnable autoRecordingCheckRunnable;  // 定时检查 Runnable
     private static final long AUTO_RECORDING_CHECK_INTERVAL_MS = 30000;  // 检查间隔（30秒）
-    
+
     // 主题切换后恢复录制相关
     private boolean shouldResumeRecordingAfterRecreate = false;  // 主题切换后是否需要恢复录制
     private long savedRecordingStartTime = 0;  // 保存的录制开始时间（用于计时器恢复）
@@ -145,7 +153,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
     // 摄像头重连防抖相关
     private android.os.Handler reopenCameraHandler;  // 重新打开摄像头的 Handler
     private Runnable reopenCameraRunnable;  // 重新打开摄像头的 Runnable
-    
+
     // 息屏录制相关
     private android.content.BroadcastReceiver screenStateReceiver;  // 屏幕状态广播接收器
     private android.content.BroadcastReceiver backgroundCommandReceiver;  // 后台切换广播接收器
@@ -159,7 +167,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
     private static final long SCREEN_ON_DELAY_MS = 10000;   // 亮屏后等待10秒（恢复录制）
     private static final long SCREEN_OFF_BACKGROUND_DELAY_MS = 15000;  // 息屏后等待15秒（退后台）
     
-    
+
     // 车型配置相关
     private AppConfig appConfig;
     private int configuredCameraCount = 4;  // 配置的摄像头数量
@@ -226,7 +234,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
     
     // 远程命令分发器（重构后的统一入口）
     private RemoteCommandDispatcher remoteCommandDispatcher;
-    
+
     // 心跳推图管理器
     private com.kooo.evcam.heartbeat.HeartbeatManager heartbeatManager;
 
@@ -288,6 +296,9 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         // 初始化飞书配置
         feishuConfig = new com.kooo.evcam.feishu.FeishuConfig(this);
 
+        // 初始化微信小程序配置
+        wechatMiniConfig = new WechatMiniConfig(this);
+
         // 初始化自动停止 Handler
         autoStopHandler = new android.os.Handler(android.os.Looper.getMainLooper());
         
@@ -318,7 +329,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
                     remoteCommandDispatcher.setDingTalkApiClient(dingTalkApiClient);
                     AppLog.d(TAG, "钉钉 API 客户端已同步到 RemoteCommandDispatcher");
                 }
-                
+
                 // 如果服务正在启动中，延迟获取实例
                 if (dingTalkApiClient == null || dingTalkStreamManager == null) {
                     AppLog.d(TAG, "钉钉服务正在启动中，延迟 500ms 后获取实例");
@@ -352,7 +363,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
                     remoteCommandDispatcher.setTelegramApiClient(telegramApiClient);
                     AppLog.d(TAG, "Telegram API 客户端已同步到 RemoteCommandDispatcher");
                 }
-                
+
                 // 如果服务正在启动中，延迟获取实例
                 if (telegramApiClient == null || telegramBotManager == null) {
                     AppLog.d(TAG, "Telegram 服务正在启动中，延迟 500ms 后获取实例");
@@ -385,7 +396,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
                     remoteCommandDispatcher.setFeishuApiClient(feishuApiClient);
                     AppLog.d(TAG, "飞书 API 客户端已同步到 RemoteCommandDispatcher");
                 }
-                
+
                 if (feishuApiClient == null || feishuBotManager == null) {
                     AppLog.d(TAG, "飞书服务正在启动中，延迟 500ms 后获取实例");
                     new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
@@ -419,6 +430,11 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         };
         RemoteServiceManager.getInstance().setStatusInfoProvider(statusInfoProvider);
         AppLog.d(TAG, "StatusInfoProvider 已注册");
+
+        // 如果启用了微信小程序自动启动，启动微信小程序服务
+        if (wechatMiniConfig.isCloudConfigured() && wechatMiniConfig.isAutoStart()) {
+            wechatRemoteManager.startService();
+        }
 
         // 启动定时保活任务（车机必需，始终开启）
         KeepAliveManager.startKeepAliveWork(this);
@@ -485,7 +501,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             BlindSpotService.update(this);
             AppLog.d(TAG, "补盲选项服务已启动");
         }
-        
+
         // 初始化息屏录制检测
         initScreenStateReceiver();
     }
@@ -540,7 +556,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             // Activity 已经被启动到前台，不需要额外操作
             return;
         }
-        
+
         // 注意：后台指令现在通过广播处理（WakeUpHelper.ACTION_MOVE_TO_BACKGROUND）
         // 不再通过 startActivity 方式，避免闪屏问题
 
@@ -567,7 +583,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             boolean isRemoteWakeUpIntent = intent.getBooleanExtra("remote_wake_up", false);
             boolean wasAlreadyInForeground = hasBeenResumedOnce && !isInBackground;
             boolean shouldReturnToBackground = isRemoteWakeUpIntent && !isRecording && !wasAlreadyInForeground;
-            
+
             if (shouldReturnToBackground) {
                 isRemoteWakeUp = true;
                 AppLog.d(TAG, "Telegram: Remote wake-up flag set, will return to background after completion");
@@ -631,7 +647,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             boolean isRemoteWakeUpIntent = intent.getBooleanExtra("remote_wake_up", false);
             boolean wasAlreadyInForeground = hasBeenResumedOnce && !isInBackground;
             boolean shouldReturnToBackground = isRemoteWakeUpIntent && !isRecording && !wasAlreadyInForeground;
-            
+
             if (shouldReturnToBackground) {
                 isRemoteWakeUp = true;
                 AppLog.d(TAG, "Feishu: Remote wake-up flag set, will return to background after completion");
@@ -695,7 +711,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             boolean isRemoteWakeUpIntent = intent.getBooleanExtra("remote_wake_up", false);
             boolean wasAlreadyInForeground = hasBeenResumedOnce && !isInBackground;
             boolean shouldReturnToBackground = isRemoteWakeUpIntent && !isRecording && !wasAlreadyInForeground;
-            
+
             if (shouldReturnToBackground) {
                 isRemoteWakeUp = true;
                 AppLog.d(TAG, "WeChat: Remote wake-up flag set, will return to background after completion");
@@ -763,7 +779,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         boolean isRemoteWakeUpIntent = intent.getBooleanExtra("remote_wake_up", false);
         boolean wasAlreadyInForeground = hasBeenResumedOnce && !isInBackground;
         boolean shouldReturnToBackground = isRemoteWakeUpIntent && !isRecording && !wasAlreadyInForeground;
-        
+
         if (shouldReturnToBackground) {
             isRemoteWakeUp = true;
             AppLog.d(TAG, "Remote wake-up flag set, will return to background after completion");
@@ -929,15 +945,23 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
      * 根据车型配置设置布局
      */
     private void setupLayoutByCarModel() {
-        // 默认使用4摄像头布局（银河E5专用）
+        // 默认使用4摄像头布局（领克07/08）
         int layoutId = R.layout.activity_main;
         configuredCameraCount = 4;
         requiredTextureCount = 4;
 
         String carModel = appConfig.getCarModel();
         
+        // 领克07/08：5镜头交互布局（1个主画面 + 4个裁切画面）
+        if (AppConfig.CAR_MODEL_LYNKCO_07.equals(carModel)) {
+            layoutId = R.layout.activity_main_lynkco07;
+            configuredCameraCount = 1;  // 实际只有1个物理摄像头
+            requiredTextureCount = 5;   // 需要5个TextureView
+            isLynkCo07Layout = true;
+            AppLog.d(TAG, "使用领克07/08配置：5镜头交互布局（全景模式=" + appConfig.isPanoramaModeEnabled() + "，鱼眼矫正=" + appConfig.isFisheyeCorrectionEnabled() + "，矫正比例=" + appConfig.getFisheyeCorrectionRatio() + "%）");
+        }
         // 银河E5-多按钮：横屏布局，左侧按钮列表
-        if (AppConfig.CAR_MODEL_E5_MULTI.equals(carModel)) {
+        else if (AppConfig.CAR_MODEL_E5_MULTI.equals(carModel)) {
             layoutId = R.layout.activity_main_e5_multi;
             configuredCameraCount = 4;
             requiredTextureCount = 4;
@@ -972,6 +996,14 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             AppLog.d(TAG, "使用26款星舰7配置：横屏4摄像头布局");
         }
         // 自定义车型：使用统一的自定义布局（支持自由操控）
+        // 领克08加包：2摄像头布局（0=AVM环视+6=座舱，1/2/4/5无输出且设备maxOpen=2）
+        else if (AppConfig.CAR_MODEL_LYNKCO_08_PLUS.equals(carModel)) {
+            configuredCameraCount = 2;
+            requiredTextureCount = 2;
+            layoutId = R.layout.activity_main_2cam;
+            AppLog.d(TAG, "使用领克08加包配置：2摄像头布局（前=0环视，后=6座舱）");
+        }
+        // 自定义车型：根据配置选择布局
         else if (appConfig.isCustomCarModel()) {
             layoutId = R.layout.activity_main_custom;
             configuredCameraCount = appConfig.getCameraCount();
@@ -1050,6 +1082,11 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         textureLeft = findViewById(R.id.texture_left);  // 1摄和2摄布局中为null
         textureRight = findViewById(R.id.texture_right);  // 1摄和2摄布局中为null
         
+        // 领克07专用：初始化5镜头交互界面
+        if (isLynkCo07Layout) {
+            initLynkCo07Views();
+        }
+
         btnStartRecord = findViewById(R.id.btn_start_record);
         btnExit = findViewById(R.id.btn_exit);
         btnTakePhoto = findViewById(R.id.btn_take_photo);
@@ -1061,7 +1098,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         // 初始化调试信息覆盖层
         tvDebugOverlay = findViewById(R.id.tv_debug_overlay);
         initDebugOverlayTapDetection();
-        
+
         // 更新摄像头标签（如果是自定义车型）
         updateCameraLabels();
 
@@ -1167,8 +1204,44 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
 
             @Override
             public void onSurfaceTextureUpdated(@NonNull android.graphics.SurfaceTexture surface) {
+                // 不需要处理每帧更新
             }
         };
+
+        // 根据配置的摄像头数量设置监听器
+        // 领克07特殊处理：需要为所有5个TextureView设置监听器
+        if (isLynkCo07Layout) {
+            // 领克07：5个TextureView都需要监听器
+            if (textureMain != null) {
+                textureMain.setSurfaceTextureListener(surfaceTextureListener);
+            }
+            if (textureFront != null) {
+                textureFront.setSurfaceTextureListener(surfaceTextureListener);
+            }
+            if (textureBack != null) {
+                textureBack.setSurfaceTextureListener(surfaceTextureListener);
+            }
+            if (textureLeft != null) {
+                textureLeft.setSurfaceTextureListener(surfaceTextureListener);
+            }
+            if (textureRight != null) {
+                textureRight.setSurfaceTextureListener(surfaceTextureListener);
+            }
+        } else {
+            // 其他车型：根据摄像头数量设置
+            if (textureFront != null) {
+                textureFront.setSurfaceTextureListener(surfaceTextureListener);
+            }
+            if (textureBack != null && configuredCameraCount >= 2) {
+                textureBack.setSurfaceTextureListener(surfaceTextureListener);
+            }
+            if (textureLeft != null && configuredCameraCount >= 4) {
+                textureLeft.setSurfaceTextureListener(surfaceTextureListener);
+            }
+            if (textureRight != null && configuredCameraCount >= 4) {
+                textureRight.setSurfaceTextureListener(surfaceTextureListener);
+            }
+        }
     }
     
     /**
@@ -1225,12 +1298,12 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         android.widget.FrameLayout frameRight = findViewById(R.id.frame_right);
         View editControls = findViewById(R.id.edit_controls);
         View containerCameras = findViewById(R.id.container_cameras);
-        
+
         // 按钮容器根据方向选择
         String buttonOrientation = appConfig.getCustomButtonOrientation();
         boolean isVertical = AppConfig.BUTTON_ORIENTATION_VERTICAL.equals(buttonOrientation);
-        android.view.ViewGroup buttonContainer = isVertical ? 
-            findViewById(R.id.container_buttons_left) : 
+        android.view.ViewGroup buttonContainer = isVertical ?
+            findViewById(R.id.container_buttons_left) :
             findViewById(R.id.container_buttons_bottom);
 
         // 根据摄像头数量隐藏不需要的容器
@@ -1253,12 +1326,12 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             android.view.ViewGroup newContainer = orientation.equals(AppConfig.BUTTON_ORIENTATION_VERTICAL) ?
                     findViewById(R.id.container_buttons_left) : findViewById(R.id.container_buttons_bottom);
             setupCustomButtonLayout(newContainer);
-            
+
             // 更新布局管理器中的按钮容器引用
             customLayoutManager.updateButtonContainer(newContainer);
         });
         customLayoutManager.setupFloatingViews(
-                frameFront, frameBack, frameLeft, frameRight, 
+                frameFront, frameBack, frameLeft, frameRight,
                 buttonContainer, editControls, containerCameras,
                 textureFront, textureBack, textureLeft, textureRight);
 
@@ -1274,45 +1347,45 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         String buttonStyle = appConfig.getCustomButtonStyle();
         String buttonOrientation = appConfig.getCustomButtonOrientation();
         boolean isVertical = AppConfig.BUTTON_ORIENTATION_VERTICAL.equals(buttonOrientation);
-        
+
         AppLog.d(TAG, "按钮配置读取: style=" + buttonStyle + " (standard=" + AppConfig.BUTTON_STYLE_STANDARD + "), orientation=" + buttonOrientation);
-        
+
         // 获取两个按钮容器
         android.widget.FrameLayout leftContainer = findViewById(R.id.container_buttons_left);
         android.widget.FrameLayout bottomContainer = findViewById(R.id.container_buttons_bottom);
-        
+
         if (leftContainer == null || bottomContainer == null) {
             AppLog.e(TAG, "Button containers not found");
             return;
         }
-        
+
         // 清除两个容器
         leftContainer.removeAllViews();
         bottomContainer.removeAllViews();
-        
+
         // 选择布局资源
         int layoutResId;
         boolean isStandard = AppConfig.BUTTON_STYLE_STANDARD.equals(buttonStyle);
         AppLog.d(TAG, "按钮样式判断: buttonStyle='" + buttonStyle + "', STANDARD='" + AppConfig.BUTTON_STYLE_STANDARD + "', isStandard=" + isStandard);
-        
+
         if (isStandard) {
             // 标准按钮（E5风格图标按钮）
-            layoutResId = isVertical ? 
-                R.layout.layout_custom_buttons_standard_vertical : 
+            layoutResId = isVertical ?
+                R.layout.layout_custom_buttons_standard_vertical :
                 R.layout.layout_custom_buttons_standard;
             AppLog.d(TAG, ">>> 使用标准按钮布局(图标) - " + (isVertical ? "竖版" : "横版") + ", layoutResId=" + layoutResId);
         } else {
             // 多按钮（文字按钮）
-            layoutResId = isVertical ? 
-                R.layout.layout_custom_buttons_multi_vertical : 
+            layoutResId = isVertical ?
+                R.layout.layout_custom_buttons_multi_vertical :
                 R.layout.layout_custom_buttons_multi;
             AppLog.d(TAG, ">>> 使用多按钮布局(文字) - " + (isVertical ? "竖版" : "横版") + ", layoutResId=" + layoutResId);
         }
-        
+
         // 加载布局到正确的容器
         android.view.LayoutInflater inflater = android.view.LayoutInflater.from(this);
         View buttonsView = inflater.inflate(layoutResId, null, false);
-        
+
         android.view.ViewGroup targetContainer;
         if (isVertical) {
             // 竖版：按钮在左侧
@@ -1359,7 +1432,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         if (btnSettings != null) {
             btnSettings.setOnClickListener(v -> showSettingsInterface());
         }
-        
+
         // 菜单按钮（标准按钮样式有此按钮）
         View btnMenu = targetContainer.findViewById(R.id.btn_menu);
         if (btnMenu != null) {
@@ -1374,7 +1447,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             });
         }
     }
-    
+
     /**
      * 初始化录制状态显示
      */
@@ -1653,12 +1726,12 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         });
         
         AppLog.d(TAG, "RemoteCommandDispatcher 初始化完成");
-        
+
         // 从 RemoteServiceManager 同步已运行服务的 API 客户端
         // 这确保 Activity 重建后，远程命令处理器能正确使用已有的 API 客户端
         syncApiClientsFromRemoteServiceManager();
     }
-    
+
     /**
      * 从 RemoteServiceManager 同步已运行服务的 API 客户端
      * 在 Activity 重建时，远程服务可能已在运行，需要同步到新的 remoteCommandDispatcher
@@ -1667,9 +1740,9 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         if (remoteCommandDispatcher == null) {
             return;
         }
-        
+
         RemoteServiceManager serviceManager = RemoteServiceManager.getInstance();
-        
+
         // 同步钉钉 API 客户端
         DingTalkApiClient dingTalk = serviceManager.getDingTalkApiClient();
         if (dingTalk != null) {
@@ -1678,7 +1751,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             this.dingTalkStreamManager = serviceManager.getDingTalkStreamManager();
             AppLog.d(TAG, "从 RemoteServiceManager 同步钉钉 API 客户端");
         }
-        
+
         // 同步 Telegram API 客户端
         com.kooo.evcam.telegram.TelegramApiClient telegram = serviceManager.getTelegramApiClient();
         if (telegram != null) {
@@ -1687,7 +1760,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             this.telegramBotManager = serviceManager.getTelegramBotManager();
             AppLog.d(TAG, "从 RemoteServiceManager 同步 Telegram API 客户端");
         }
-        
+
         // 同步飞书 API 客户端
         com.kooo.evcam.feishu.FeishuApiClient feishu = serviceManager.getFeishuApiClient();
         if (feishu != null) {
@@ -1847,7 +1920,9 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
 
         // 加载二维码图片
         android.widget.ImageView ivQrcode = dialog.findViewById(R.id.iv_qrcode);
+        android.widget.ImageView ivQrcodeBranch = dialog.findViewById(R.id.iv_qrcode_branch);
         loadQrcodeImage(ivQrcode);
+        loadBranchQrcodeImage(ivQrcodeBranch);
 
         // 设置确认按钮点击事件
         dialog.findViewById(R.id.btn_confirm).setOnClickListener(v -> dialog.dismiss());
@@ -1921,6 +1996,65 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
                 }
             } catch (Exception e) {
                 AppLog.e(TAG, "加载二维码图片失败: " + e.getMessage());
+            }
+        }).start();
+    }
+
+    /**
+     * 加载分支版本维护者打赏二维码图片（从assets加载）
+     */
+    private void loadBranchQrcodeImage(android.widget.ImageView imageView) {
+        if (imageView == null) {
+            AppLog.e(TAG, "ImageView is null, cannot load branch qrcode");
+            return;
+        }
+
+        // 根据屏幕密度动态设置二维码尺寸
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        float density = dm.density;
+        int screenWidthPx = dm.widthPixels;
+
+        // 计算二维码尺寸（像素）- 使用与原二维码相同的尺寸
+        int qrcodeSizePx;
+        if (density <= 1.0f) {
+            qrcodeSizePx = (int) (screenWidthPx * 0.25f);
+        } else if (density <= 1.5f) {
+            qrcodeSizePx = (int) (screenWidthPx * 0.22f);
+        } else if (density <= 2.0f) {
+            qrcodeSizePx = (int) (screenWidthPx * 0.20f);
+        } else {
+            qrcodeSizePx = (int) (screenWidthPx * 0.18f);
+        }
+
+        AppLog.d(TAG, "设置分支二维码尺寸: " + qrcodeSizePx + "px");
+
+        // 设置ImageView尺寸
+        android.view.ViewGroup.LayoutParams params = imageView.getLayoutParams();
+        if (params == null) {
+            params = new android.view.ViewGroup.LayoutParams(qrcodeSizePx, qrcodeSizePx);
+        } else {
+            params.width = qrcodeSizePx;
+            params.height = qrcodeSizePx;
+        }
+        imageView.setLayoutParams(params);
+
+        // 从assets目录加载图片
+        new Thread(() -> {
+            try {
+                AppLog.d(TAG, "开始加载分支维护者二维码图片...");
+                java.io.InputStream is = getAssets().open("donatee.jpg");
+                final android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeStream(is);
+                is.close();
+
+                // 在主线程更新UI
+                if (bitmap != null) {
+                    AppLog.d(TAG, "分支维护者二维码图片加载成功，尺寸: " + bitmap.getWidth() + "x" + bitmap.getHeight());
+                    runOnUiThread(() -> imageView.setImageBitmap(bitmap));
+                } else {
+                    AppLog.e(TAG, "分支维护者二维码图片解码失败");
+                }
+            } catch (Exception e) {
+                AppLog.e(TAG, "加载分支维护者二维码图片失败", e);
             }
         }).start();
     }
@@ -2046,7 +2180,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         transaction.replace(R.id.fragment_container, new WechatMiniFragment());
         transaction.commit();
     }
-    
+
     /**
      * 显示心跳推图界面
      */
@@ -2061,7 +2195,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         transaction.replace(R.id.fragment_container, new com.kooo.evcam.heartbeat.HeartbeatFragment());
         transaction.commit();
     }
-    
+
     /**
      * 获取微信远程管理器（供 Fragment 调用）
      */
@@ -2168,13 +2302,13 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
     private void executeWechatCommand(String action, String commandId, int durationSeconds) {
         if (wechatRemoteManager != null) {
             wechatRemoteManager.setCommandExecutor(this);
-            
+
             // 确保微信云服务已启动（Activity 重建后可能未启动）
             if (!wechatRemoteManager.isRunning() && wechatMiniConfig != null && wechatMiniConfig.isCloudConfigured()) {
                 AppLog.d(TAG, "微信云服务未运行，尝试启动...");
                 wechatRemoteManager.startService();
             }
-            
+
             wechatRemoteManager.executeCommandFromIntent(action, commandId, durationSeconds);
         }
     }
@@ -2244,7 +2378,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         FragmentManager fragmentManager = getSupportFragmentManager();
         FragmentTransaction transaction = fragmentManager.beginTransaction();
         transaction.replace(R.id.fragment_container, new SettingsFragment());
-        transaction.commit();
+        transaction.commitAllowingStateLoss();  // 使用 commitAllowingStateLoss 避免崩溃
     }
 
     /**
@@ -2435,11 +2569,37 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             return;
         }
 
+
+        // 领克07/08专用：第一次启动摄像头预览时延迟5秒，给摄像头启动时间
+        if (appConfig != null && appConfig.isFirstCameraPreview()) {
+            AppLog.d(TAG, "领克07/08车型首次启动摄像头预览，延迟5秒等待摄像头启动...");
+            Toast.makeText(this, "正在初始化摄像头，请稍候...", Toast.LENGTH_LONG).show();
+
+            // 标记首次预览已完成
+            appConfig.setFirstCameraPreviewCompleted();
+
+            // 延迟5秒后执行实际初始化
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                AppLog.d(TAG, "延迟完成，开始初始化摄像头");
+                Toast.makeText(this, "开始启动摄像头预览", Toast.LENGTH_SHORT).show();
+                initCameraInternal();
+            }, 5000);
+            return;
+        }
+
+        // 非首次启动或非领克07/08车型，直接初始化
+        initCameraInternal();
+    }
+
+    /**
+     * 实际执行摄像头初始化的内部方法
+     */
+    private void initCameraInternal() {
         cameraManager = new MultiCameraManager(this);
         cameraManager.setMaxOpenCameras(configuredCameraCount);
         // 注册到全局 Holder
         holder.setCameraManager(cameraManager);
-        
+
         // 初始化亮度/降噪调节管理器
         imageAdjustManager = new ImageAdjustManager(this);
 
@@ -2656,6 +2816,28 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
                         }
                         AppLog.d(TAG, "  Hardware Level: " + hwLevelStr);
 
+                        // 领克08加包/哨兵排查：逻辑摄像头、物理子ID、能力标记
+                        if (android.os.Build.VERSION.SDK_INT >= 28) {
+                            try {
+                                java.util.Set<String> physicalIds = characteristics.getPhysicalCameraIds();
+                                if (physicalIds != null && !physicalIds.isEmpty()) {
+                                    AppLog.d(TAG, "  PhysicalCameraIds: " + physicalIds + " (逻辑摄像头，可用 OutputConfiguration.setPhysicalCameraId 获取单路)");
+                                }
+                            } catch (Exception e) { /* API 28+ */ }
+                            // LOGICAL_MULTI_CAMERA 表示支持从逻辑摄像头拉取物理子流
+                            try {
+                                int[] caps = characteristics.get(android.hardware.camera2.CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES);
+                                if (caps != null) {
+                                    for (int c : caps) {
+                                        if (c == android.hardware.camera2.CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA) {
+                                            AppLog.d(TAG, "  Capability: LOGICAL_MULTI_CAMERA (支持物理子摄像头流)");
+                                            break;
+                                        }
+                                    }
+                                }
+                            } catch (Exception e) { /* ignore */ }
+                        }
+
                     } catch (Exception e) {
                         AppLog.e(TAG, "  Error getting characteristics for camera " + id + ": " + e.getMessage());
                     }
@@ -2665,7 +2847,10 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
 
                 // 根据车型配置初始化摄像头
                 String carModel = appConfig.getCarModel();
-                if (AppConfig.CAR_MODEL_L7.equals(carModel) || AppConfig.CAR_MODEL_L7_MULTI.equals(carModel)) {
+                if (AppConfig.CAR_MODEL_LYNKCO_07.equals(carModel)) {
+                    // 领克07/08：单摄像头模式
+                    initCamerasForLynkCo07(cameraIds);
+                } else if (AppConfig.CAR_MODEL_L7.equals(carModel) || AppConfig.CAR_MODEL_L7_MULTI.equals(carModel)) {
                     // 银河L6/L7 / L7-多按钮：使用固定映射
                     initCamerasForL7(cameraIds);
                 } else if (AppConfig.CAR_MODEL_PHONE.equals(carModel)) {
@@ -2676,6 +2861,8 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
                     initCamerasForXinghan7(cameraIds);
                 } else if (appConfig.isCustomCarModel()) {
                     // 自定义车型：使用用户配置的摄像头映射
+                } else if (AppConfig.CAR_MODEL_LYNKCO_08_PLUS.equals(carModel) || appConfig.isCustomCarModel()) {
+                    // 领克08加包 / 自定义车型：使用配置的摄像头映射（领克08加包会从 getCameraId 获取避开 camera0 的默认值）
                     initCamerasForCustomModel(cameraIds);
                 } else {
                     // 银河E5：使用固定映射
@@ -2694,7 +2881,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
                 
                 // 注册摄像头到亮度/降噪调节管理器
                 registerCamerasToImageAdjustManager();
-                
+
                 // 初始化心跳推图管理器
                 initHeartbeatManager();
 
@@ -2706,7 +2893,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
                 
                 // 检查并触发自动录制（延迟执行，确保摄像头准备就绪）
                 checkAutoStartRecording();
-                
+
                 // 启动自动录制定时检查（如果启用了自动录制）
                 startAutoRecordingCheck();
 
@@ -2735,7 +2922,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             // 注意：参数顺序必须与 initCameras(frontId, frontView, backId, backView, leftId, leftView, rightId, rightView) 对应
             cameraManager.initCameras(
                     null, null,
-                    null, null,                    
+                    null, null,
                     cameraIds[0], textureLeft,   // left位置使用 textureLeft
                     cameraIds[1], textureRight   // right位置使用 textureRight
             );
@@ -2752,6 +2939,358 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         }
     }
     
+    // ==================== 领克07 5镜头交互方法 ====================
+
+    /**
+     * 初始化领克07专用的5镜头交互界面
+     */
+    private void initLynkCo07Views() {
+        // 获取主画面TextureView
+        textureMain = findViewById(R.id.texture_main);
+        labelMain = findViewById(R.id.label_main);
+
+        // 获取四个角落的容器（用于点击事件）
+        previewTopLeftContainer = findViewById(R.id.preview_top_left_container);
+        previewTopRightContainer = findViewById(R.id.preview_top_right_container);
+        previewBottomLeftContainer = findViewById(R.id.preview_bottom_left_container);
+        previewBottomRightContainer = findViewById(R.id.preview_bottom_right_container);
+
+        // 设置点击事件：点击小画面切换到主画面
+        if (previewTopLeftContainer != null) {
+            previewTopLeftContainer.setOnClickListener(v -> switchMainPreview("front"));
+        }
+        if (previewTopRightContainer != null) {
+            previewTopRightContainer.setOnClickListener(v -> switchMainPreview("back"));
+        }
+        if (previewBottomLeftContainer != null) {
+            previewBottomLeftContainer.setOnClickListener(v -> switchMainPreview("left"));
+        }
+        if (previewBottomRightContainer != null) {
+            previewBottomRightContainer.setOnClickListener(v -> switchMainPreview("right"));
+        }
+
+        // 点击主画面切换回完整视图
+        View mainPreviewContainer = findViewById(R.id.main_preview_container);
+        if (mainPreviewContainer != null) {
+            mainPreviewContainer.setOnClickListener(v -> {
+                if (!"full".equals(currentMainViewType)) {
+                    switchMainPreview("full");
+                }
+            });
+        }
+
+        AppLog.d(TAG, "领克07 5镜头交互界面初始化完成");
+    }
+
+    /**
+     * 切换主画面显示的内容
+     * @param targetType 目标类型：full（完整）/ front / back / left / right
+     */
+    private void switchMainPreview(String targetType) {
+        if (targetType.equals(currentMainViewType)) {
+            return;  // 已经是当前类型，无需切换
+        }
+
+        AppLog.d(TAG, "切换主画面: " + currentMainViewType + " -> " + targetType);
+
+        // 获取目标位置的裁切区域
+        float[] targetCropRegion = null;
+        String targetLabel = "完整";
+        View targetContainer = null;
+        AutoFitTextureView targetTextureView = null;
+
+        switch (targetType) {
+            case "front":
+                targetCropRegion = AppConfig.getPanoramicCropRegion("front");
+                targetLabel = appConfig.getCameraName("front");
+                targetContainer = previewTopLeftContainer;
+                targetTextureView = textureFront;
+                break;
+            case "back":
+                targetCropRegion = AppConfig.getPanoramicCropRegion("back");
+                targetLabel = appConfig.getCameraName("back");
+                targetContainer = previewTopRightContainer;
+                targetTextureView = textureBack;
+                break;
+            case "left":
+                targetCropRegion = AppConfig.getPanoramicCropRegion("left");
+                targetLabel = appConfig.getCameraName("left");
+                targetContainer = previewBottomLeftContainer;
+                targetTextureView = textureLeft;
+                break;
+            case "right":
+                targetCropRegion = AppConfig.getPanoramicCropRegion("right");
+                targetLabel = appConfig.getCameraName("right");
+                targetContainer = previewBottomRightContainer;
+                targetTextureView = textureRight;
+                break;
+            case "full":
+            default:
+                targetCropRegion = null;  // 完整画面，无裁切
+                targetLabel = "完整";
+                break;
+        }
+
+        // 更新主画面：使用变换矩阵裁切
+        if (textureMain != null) {
+            if (targetCropRegion != null) {
+                // 应用裁切变换到主画面
+                applySimpleCrop(textureMain, targetCropRegion, targetType);
+            } else {
+                // 显示完整画面（清除变换）
+                textureMain.setTransform(new android.graphics.Matrix());
+                AppLog.d(TAG, "主画面：显示完整");
+            }
+        }
+
+        // 如果之前主画面显示的是裁切视角，需要将完整画面移到那个位置
+        if (!"full".equals(currentMainViewType) && targetTextureView != null) {
+            // 将原来主画面显示的内容（裁切视角）保持不变
+            // 将完整画面移到被点击的位置
+            View previousContainer = getContainerForType(currentMainViewType);
+            if (previousContainer != null && cameraManager != null) {
+                SingleCamera camera = cameraManager.getCamera("front");
+                if (camera != null) {
+                    // 在被点击的位置显示完整画面
+                    AutoFitTextureView previousTextureView = getTextureViewForType(currentMainViewType);
+                    if (previousTextureView != null) {
+                        previousTextureView.setTransform(new android.graphics.Matrix());
+                    }
+                }
+            }
+        }
+
+        // 更新标签
+        if (labelMain != null) {
+            labelMain.setText(targetLabel);
+        }
+
+        // 更新当前状态
+        currentMainViewType = targetType;
+
+        // 更新边框高亮（可选：高亮当前选中的小画面）
+        updatePreviewBorderHighlight(targetType);
+    }
+
+    /**
+     * 根据类型获取对应的容器
+     */
+    private View getContainerForType(String type) {
+        switch (type) {
+            case "front": return previewTopLeftContainer;
+            case "back": return previewTopRightContainer;
+            case "left": return previewBottomLeftContainer;
+            case "right": return previewBottomRightContainer;
+            default: return null;
+        }
+    }
+
+    /**
+     * 根据类型获取对应的TextureView
+     */
+    private AutoFitTextureView getTextureViewForType(String type) {
+        switch (type) {
+            case "front": return textureFront;
+            case "back": return textureBack;
+            case "left": return textureLeft;
+            case "right": return textureRight;
+            default: return null;
+        }
+    }
+
+    /**
+     * 应用全景裁切变换到 TextureView
+     * @param view 目标 TextureView
+     * @param cropRegion 裁切区域 [x, y, width, height] 归一化坐标
+     */
+    /**
+     * 简单的裁切变换（直接按比例裁切和放大）
+     */
+    private void applySimpleCrop(TextureView view, float[] cropRegion, String direction) {
+        if (view == null || cropRegion == null) {
+            android.util.Log.w("MainActivity", "applySimpleCrop: view 或 cropRegion 为 null");
+            return;
+        }
+
+        if (!view.isAvailable()) {
+            android.util.Log.w("MainActivity", "applySimpleCrop: TextureView 不可用");
+            return;
+        }
+
+        // 裁切区域（归一化坐标）
+        float cropX = cropRegion[0];
+        float cropY = cropRegion[1];
+        float cropW = cropRegion[2];
+        float cropH = cropRegion[3];
+
+        int viewWidth = view.getWidth();
+        int viewHeight = view.getHeight();
+
+        android.util.Log.d("MainActivity", direction + " 裁切前 - 视图尺寸:" + viewWidth + "x" + viewHeight +
+                ", 裁切区域:[" + cropX + "," + cropY + "," + cropW + "," + cropH + "]");
+
+        if (viewWidth == 0 || viewHeight == 0) {
+            android.util.Log.w("MainActivity", "视图尺寸为0，延迟应用变换");
+            // 延迟100ms后重试
+            view.post(() -> applySimpleCrop(view, cropRegion, direction));
+            return;
+        }
+
+        // 创建变换矩阵
+        android.graphics.Matrix matrix = new android.graphics.Matrix();
+
+        // 放大2倍（因为只显示50%的区域）
+        float scale = 2.0f;
+        matrix.setScale(scale, scale);
+
+        // 平移到目标区域
+        float translateX = -cropX * viewWidth * scale;
+        float translateY = -cropY * viewHeight * scale;
+        matrix.postTranslate(translateX, translateY);
+
+        android.util.Log.d("MainActivity", direction + " 裁切应用 - 缩放:" + scale +
+                ", 平移:[" + translateX + "," + translateY + "]");
+
+        view.setTransform(matrix);
+    }
+
+    private void applyPanoramicTransform(TextureView view, float[] cropRegion, String direction) {
+        if (view == null || cropRegion == null || !view.isAvailable()) {
+            return;
+        }
+
+        int viewWidth = view.getWidth();
+        int viewHeight = view.getHeight();
+        if (viewWidth == 0 || viewHeight == 0) {
+            return;
+        }
+
+        // 裁切区域（归一化坐标：x, y, width, height）
+        float cropX = cropRegion[0];
+        float cropY = cropRegion[1];
+        float cropW = cropRegion[2];
+        float cropH = cropRegion[3];
+
+        // 获取实际的预览尺寸
+        SingleCamera camera = cameraManager != null ? cameraManager.getCamera("front") : null;
+        int previewWidth = 2560;
+        int previewHeight = 1600;
+        if (camera != null && camera.getPreviewSize() != null) {
+            previewWidth = camera.getPreviewSize().getWidth();
+            previewHeight = camera.getPreviewSize().getHeight();
+            android.util.Log.d("MainActivity", "实际预览尺寸: " + previewWidth + "x" + previewHeight);
+        } else {
+            android.util.Log.w("MainActivity", "无法获取预览尺寸，使用默认值 2560x1600");
+        }
+
+        android.util.Log.d("MainActivity", direction + " 变换 - 裁切:[" + cropX + "," + cropY + "," + cropW + "," + cropH + "], 视图:" + viewWidth + "x" + viewHeight);
+
+        // 最简单的变换：固定缩放 + 平移
+        android.graphics.Matrix matrix = new android.graphics.Matrix();
+
+        // 固定缩放比例 2.0（所有象限都是 0.5，需要放大2倍）
+        float scale = 2.0f;
+        matrix.setScale(scale, scale);
+
+        // 简单平移：将裁切区域移到左上角
+        float translateX = -cropX * previewWidth * scale;
+        float translateY = -cropY * previewHeight * scale;
+        matrix.postTranslate(translateX, translateY);
+
+        android.util.Log.d("MainActivity", direction + " 变换应用 - 缩放:" + scale + ", 平移:[" + translateX + "," + translateY + "]");
+
+        view.setTransform(matrix);
+    }
+
+    /**
+     * 更新预览边框高亮状态
+     */
+    private void updatePreviewBorderHighlight(String selectedType) {
+        // 重置所有边框为默认状态
+        if (previewTopLeftContainer != null) {
+            previewTopLeftContainer.setBackgroundResource(
+                "front".equals(selectedType) ? R.drawable.preview_border_selected : R.drawable.preview_border);
+        }
+        if (previewTopRightContainer != null) {
+            previewTopRightContainer.setBackgroundResource(
+                "back".equals(selectedType) ? R.drawable.preview_border_selected : R.drawable.preview_border);
+        }
+        if (previewBottomLeftContainer != null) {
+            previewBottomLeftContainer.setBackgroundResource(
+                "left".equals(selectedType) ? R.drawable.preview_border_selected : R.drawable.preview_border);
+        }
+        if (previewBottomRightContainer != null) {
+            previewBottomRightContainer.setBackgroundResource(
+                "right".equals(selectedType) ? R.drawable.preview_border_selected : R.drawable.preview_border);
+        }
+    }
+
+    /**
+     * 领克07/08车型：5镜头交互模式
+     * 中间显示完整画面，四角显示裁切画面（前/后/左/右）
+     * 点击小画面可切换到主画面显示
+     */
+    private void initCamerasForLynkCo07(String[] cameraIds) {
+        // 强制禁用鱼眼矫正
+        boolean fisheyeEnabled = false;
+        int fisheyeRatio = 0;
+
+        String frontId = appConfig.getCameraId("front");
+
+        // 验证摄像头ID有效性
+        boolean validId = false;
+        for (String id : cameraIds) {
+            if (id.equals(frontId)) {
+                validId = true;
+                break;
+            }
+        }
+
+        if (!validId && cameraIds.length > 0) {
+            frontId = cameraIds[0];
+            AppLog.w(TAG, "领克07配置的摄像头ID无效，使用默认摄像头: " + frontId);
+        }
+
+        if (frontId == null) {
+            Toast.makeText(this, "没有可用的摄像头", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        AppLog.d(TAG, "领克07 5镜头模式初始化：摄像头ID=" + frontId +
+                ", 鱼眼矫正=" + (fisheyeEnabled ? "启用(" + fisheyeRatio + "%)" : "禁用"));
+
+        if (isLynkCo07Layout && textureMain != null) {
+            // 5镜头交互模式：使用全景摄像头初始化
+            // textureMain 显示完整画面
+            // textureFront/Back/Left/Right 显示四个方向的裁切画面
+            cameraManager.initLynkCo07PanoramicCamera(
+                    frontId,
+                    textureMain,           // 主画面（完整）
+                    textureFront,          // 左上（前）
+                    textureBack,           // 右上（后）
+                    textureLeft,           // 左下（左）
+                    textureRight           // 右下（右）
+            );
+
+            // 初始状态：主画面显示完整，四角显示裁切
+            currentMainViewType = "full";
+            if (labelMain != null) {
+                labelMain.setText("完整");
+            }
+        } else if (textureFront != null) {
+            // 回退：普通单摄像头模式
+            cameraManager.initCameras(
+                    frontId, textureFront,
+                    null, null,
+                    null, null,
+                    null, null
+            );
+            AppLog.d(TAG, "领克07回退到普通模式：摄像头ID=" + frontId);
+        } else {
+            Toast.makeText(this, "没有可用的摄像头", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     /**
      * 银河L6/L7车型：使用固定的摄像头映射（竖屏四宫格）
      * 前=2, 后=3, 左=0, 右=1
@@ -2827,7 +3366,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             Toast.makeText(this, "没有可用的摄像头", Toast.LENGTH_SHORT).show();
         }
     }
-    
+
     /**
      * 手机模式：使用前后2个摄像头
      * 与银河E5不同，手机布局只有 textureFront 和 textureBack
@@ -2922,7 +3461,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         // 自定义布局：默认不应用任何旋转，保持原始状态
         // 所有旋转、镜像等调节都在自由调节界面进行
         AppLog.d(TAG, "自定义车型：保持摄像头原始状态，不应用自动旋转");
-        
+
         // 明确设置所有摄像头旋转为0
         if (cameraManager != null) {
             SingleCamera frontCamera = cameraManager.getCamera("front");
@@ -3375,17 +3914,17 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             AppLog.d(TAG, "未启用自动录制，跳过定时检查");
             return;
         }
-        
+
         // 初始化 Handler
         if (autoRecordingCheckHandler == null) {
             autoRecordingCheckHandler = new android.os.Handler(android.os.Looper.getMainLooper());
         }
-        
+
         // 取消之前的检查任务
         if (autoRecordingCheckRunnable != null) {
             autoRecordingCheckHandler.removeCallbacks(autoRecordingCheckRunnable);
         }
-        
+
         // 创建定时检查任务
         autoRecordingCheckRunnable = new Runnable() {
             @Override
@@ -3397,12 +3936,12 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
                 }
             }
         };
-        
+
         // 延迟首次检查（给自动录制启动一些时间）
         autoRecordingCheckHandler.postDelayed(autoRecordingCheckRunnable, AUTO_RECORDING_CHECK_INTERVAL_MS);
         AppLog.d(TAG, "自动录制定时检查已启动（每 " + (AUTO_RECORDING_CHECK_INTERVAL_MS / 1000) + " 秒检查一次）");
     }
-    
+
     /**
      * 停止自动录制定时检查
      */
@@ -3413,7 +3952,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         }
         autoRecordingCheckRunnable = null;
     }
-    
+
     /**
      * 检查并恢复自动录制
      * 条件：启用了自动录制 + 不是手动停止 + 当前没在录制 + 摄像头已连接
@@ -3423,35 +3962,35 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         if (!appConfig.isAutoStartRecording()) {
             return;
         }
-        
+
         // 如果用户手动停止了录制，不自动恢复
         if (isManuallyStoppedRecording) {
             // 每5分钟打印一次日志（避免日志刷屏）
             return;
         }
-        
+
         // 如果已经在录制，不需要恢复
         if (isRecording) {
             return;
         }
-        
+
         // 如果正在准备录制，不需要恢复
         if (isAutoRecordingPending || isPreparingRecording) {
             return;
         }
-        
+
         // 检查摄像头是否就绪
         if (cameraManager == null || !cameraManager.hasConnectedCameras()) {
             AppLog.w(TAG, "自动录制检查：摄像头未就绪，跳过恢复");
             return;
         }
-        
+
         // 满足所有条件，自动恢复录制
         AppLog.d(TAG, "自动录制检查：检测到未在录制，自动恢复录制...");
         startRecording();
         Toast.makeText(this, "已自动恢复录制", Toast.LENGTH_SHORT).show();
     }
-    
+
     /**
      * 初始化息屏状态广播接收器
      * 用于检测屏幕开关状态，实现息屏录制功能
@@ -3480,11 +4019,11 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         registerReceiver(screenStateReceiver, filter);
         
         AppLog.d(TAG, "息屏状态广播接收器已注册");
-        
+
         // 初始化后台切换广播接收器
         initBackgroundCommandReceiver();
     }
-    
+
     /**
      * 初始化后台切换广播接收器
      * 用于接收远程"后台"指令，避免使用 startActivity 导致闪屏
@@ -3502,11 +4041,11 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
                 }
             }
         };
-        
+
         android.content.IntentFilter filter = new android.content.IntentFilter();
         filter.addAction(WakeUpHelper.ACTION_MOVE_TO_BACKGROUND);
         registerReceiver(backgroundCommandReceiver, filter);
-        
+
         AppLog.d(TAG, "后台切换广播接收器已注册");
     }
     
@@ -3521,7 +4060,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         if (heartbeatManager != null) {
             heartbeatManager.onScreenOff();
         }
-        
+
         // 取消可能存在的亮屏恢复录制任务
         if (screenOnStartRunnable != null) {
             screenStateHandler.removeCallbacks(screenOnStartRunnable);
@@ -3657,7 +4196,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         if (heartbeatManager != null) {
             heartbeatManager.onScreenOn();
         }
-        
+
         // 取消可能存在的息屏停止录制任务
         if (screenOffStopRunnable != null) {
             screenStateHandler.removeCallbacks(screenOffStopRunnable);
@@ -3790,7 +4329,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             // 这样自动录制检查不会自动恢复录制
             isManuallyStoppedRecording = true;
             AppLog.d(TAG, "用户手动停止录制，自动录制检查将不再自动恢复");
-            
+
             // 用户手动停止录制，重置息屏录制标记
             // 这样亮屏后不会错误地恢复录制
             wasRecordingBeforeScreenOff = false;
@@ -3926,7 +4465,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             cameraManager.release();
         }
         com.kooo.evcam.camera.CameraManagerHolder.getInstance().release();
-        
+
         // 保存日志（System.exit 会跳过 onDestroy，所以这里手动保存）
         AppLog.saveToPersistentLog(this);
 
@@ -4510,6 +5049,17 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         }
     }
 
+    // ==================== 微信小程序远程控制相关方法 ====================
+
+    /**
+     * 获取微信小程序配置
+     */
+    public WechatMiniConfig getWechatMiniConfig() {
+        return wechatMiniConfig;
+    }
+
+    // ==================== 微信小程序远程控制方法结束 ====================
+
     /**
      * 构建应用状态信息（用于远程状态查询）
      */
@@ -4582,7 +5132,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
                 sb.append("+息屏");
             }
             sb.append("\n");
-            
+
             // 心跳推图
             if (heartbeatManager != null) {
                 com.kooo.evcam.heartbeat.HeartbeatConfig hbConfig = heartbeatManager.getConfig();
@@ -4600,7 +5150,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
                     sb.append("• 心跳推图: 关\n");
                 }
             }
-            
+
             // 分段时长
             int segmentMin = appConfig.getSegmentDurationMinutes();
             sb.append("• 分段时长: ").append(segmentMin).append("分钟\n");
@@ -4670,10 +5220,10 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
      */
     private String handleForegroundCommand() {
         AppLog.d(TAG, "处理前台指令");
-        
+
         // 使用 WakeUpHelper 将应用唤醒到前台
         WakeUpHelper.launchForForeground(this);
-        
+
         return "📱 应用已切换到前台";
     }
 
@@ -4683,13 +5233,13 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
      */
     private String handleBackgroundCommand() {
         AppLog.d(TAG, "处理后台指令");
-        
+
         // 在主线程中执行退到后台
         runOnUiThread(() -> {
             moveTaskToBack(true);
             AppLog.d(TAG, "应用已切换到后台");
         });
-        
+
         return "📴 应用已切换到后台";
     }
 
@@ -4789,7 +5339,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         if (heartbeatManager != null) {
             heartbeatManager.pause();
         }
-        
+
         // 通知悬浮窗服务：应用进入后台，显示悬浮窗
         if (appConfig.isFloatingWindowEnabled()) {
             FloatingWindowService.sendAppForegroundState(this, false);
@@ -4846,12 +5396,12 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         super.onResume();
         boolean wasInBackground = isInBackground;
         isInBackground = false;
-        
+
         // 标记 Activity 已经完全恢复过一次（用于区分新创建和已存在的 Activity）
         // 这个标记在 onCreate 后第一次 onResume 时设为 true
         boolean wasFirstResume = !hasBeenResumedOnce;
         hasBeenResumedOnce = true;
-        
+
         AppLog.d(TAG, "onResume called, wasInBackground=" + wasInBackground + ", isRecording=" + isRecording + ", firstResume=" + wasFirstResume);
         
         // 通知悬浮窗服务：应用进入前台，隐藏悬浮窗
@@ -4865,13 +5415,13 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             if (reopenCameraHandler == null) {
                 reopenCameraHandler = new android.os.Handler(android.os.Looper.getMainLooper());
             }
-            
+
             // 取消之前的延迟任务（防抖：避免 onResume 被多次调用时重复打开摄像头）
             if (reopenCameraRunnable != null) {
                 reopenCameraHandler.removeCallbacks(reopenCameraRunnable);
                 AppLog.d(TAG, "Cancelled previous camera reopen task (debounce)");
             }
-            
+
             // 创建新的延迟任务
             reopenCameraRunnable = () -> {
                 // 只在没有正在录制时重新打开（录制时摄像头应该保持连接）
@@ -4899,7 +5449,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
                 } else {
                     AppLog.d(TAG, "Recording in progress, cameras should still be connected");
                 }
-                
+
                 // 启动心跳推图（返回前台时，如果已启用）
                 if (heartbeatManager != null && heartbeatManager.getConfig().isEnabled()) {
                     // 延迟启动，等待摄像头准备好
@@ -4910,7 +5460,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
                     }, 1500);
                 }
             };
-            
+
             // 延迟100ms后执行（只有最后一次 onResume 会真正执行）
             reopenCameraHandler.postDelayed(reopenCameraRunnable, 100);
         }
@@ -4924,15 +5474,15 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         
         // 关闭预览矫正悬浮窗
         dismissPreviewCorrectionFloating();
-        
+
         // 停止调试信息更新
         stopDebugUpdates();
-        
+
         // 清除静态实例引用
         if (instance == this) {
             instance = null;
         }
-        
+
         // 保存当前运行日志到持久化文件（用于下次启动时可上传"上次运行日志"）
         // 放在 onDestroy 开头，确保在清理其他资源前保存完整日志
         AppLog.saveToPersistentLog(this);
@@ -4944,7 +5494,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         
         // 停止自动录制定时检查
         stopAutoRecordingCheck();
-        
+
         // 重置远程录制状态
         isRemoteRecording = false;
         wasManualRecordingBeforeRemote = false;
@@ -4959,7 +5509,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             heartbeatManager.destroy();
             heartbeatManager = null;
         }
-        
+
         // 清理息屏录制相关资源
         if (screenStateReceiver != null) {
             try {
@@ -4969,7 +5519,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             }
             screenStateReceiver = null;
         }
-        
+
         // 清理后台切换广播接收器
         if (backgroundCommandReceiver != null) {
             try {
@@ -5139,7 +5689,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
     }
     
     // ==================== 心跳推图相关方法 ====================
-    
+
     /**
      * 初始化心跳推图管理器
      */
@@ -5147,12 +5697,12 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         if (heartbeatManager == null) {
             heartbeatManager = new com.kooo.evcam.heartbeat.HeartbeatManager(this);
         }
-        
+
         // 设置相机列表（去重，避免同一个物理相机被添加多次）
         if (cameraManager != null) {
             List<SingleCamera> cameras = new ArrayList<>();
             java.util.Set<String> addedCameraIds = new java.util.HashSet<>();
-            
+
             String[] positions = {"front", "back", "left", "right"};
             for (String position : positions) {
                 SingleCamera camera = cameraManager.getCamera(position);
@@ -5169,62 +5719,62 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             heartbeatManager.setCameras(cameras);
             AppLog.d(TAG, "HeartbeatManager 相机数量: " + cameras.size());
         }
-        
+
         // 设置状态提供者
         heartbeatManager.setStatusProvider(() -> buildHeartbeatStatusJson());
-        
+
         // 设置 Activity 控制器（用于息屏推图）
         heartbeatManager.setActivityController(new com.kooo.evcam.heartbeat.HeartbeatManager.ActivityController() {
             @Override
             public boolean isInBackground() {
                 return isInBackground;
             }
-            
+
             @Override
             public boolean isRecording() {
                 return isRecording;
             }
-            
+
             @Override
             public boolean shouldKeepForeground() {
                 // 如果开启了自动录制+息屏录制，需要保持前台
                 return appConfig.isAutoStartRecording() && appConfig.isScreenOffRecordingEnabled();
             }
-            
+
             @Override
             public void wakeUpToForeground() {
                 Intent intent = new Intent(MainActivity.this, MainActivity.class);
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
                 startActivity(intent);
             }
-            
+
             @Override
             public void moveToBackground() {
                 moveTaskToBack(true);
             }
-            
+
             @Override
             public void openCameras() {
                 if (cameraManager != null) {
                     cameraManager.openAllCameras();
                 }
             }
-            
+
             @Override
             public void closeCameras() {
                 if (cameraManager != null) {
                     cameraManager.closeAllCameras();
                 }
             }
-            
+
             @Override
             public boolean hasCamerasConnected() {
                 return cameraManager != null && cameraManager.hasConnectedCameras();
             }
         });
-        
+
         AppLog.d(TAG, "HeartbeatManager initialized");
-        
+
         // 检查是否需要自启动心跳服务
         // 必须在 HeartbeatManager 初始化完成后执行，不能放在 onResume 中
         // 因为 onResume 执行时 HeartbeatManager 可能还没有初始化
@@ -5239,14 +5789,14 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             }, 1500);
         }
     }
-    
+
     /**
      * 获取心跳管理器（供 Fragment 调用）
      */
     public com.kooo.evcam.heartbeat.HeartbeatManager getHeartbeatManager() {
         return heartbeatManager;
     }
-    
+
     /**
      * 获取已连接的摄像头数量
      */
@@ -5256,14 +5806,14 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         }
         return 0;
     }
-    
+
     /**
      * 获取配置的摄像头总数
      */
     public int getTotalCameraCount() {
         return configuredCameraCount;
     }
-    
+
     /**
      * 心跳配置变更时调用（从 HeartbeatFragment 调用）
      */
@@ -5272,21 +5822,21 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             heartbeatManager.onConfigChanged();
         }
     }
-    
+
     /**
      * 构建心跳推图的状态 JSON
      */
     private String buildHeartbeatStatusJson() {
         StringBuilder sb = new StringBuilder();
         sb.append("{");
-        
+
         // 录制状态
         sb.append("\"isRecording\":").append(isRecording).append(",");
         if (isRecording && recordingStartTime > 0) {
             long elapsed = System.currentTimeMillis() - recordingStartTime;
             sb.append("\"recordingDurationMs\":").append(elapsed).append(",");
         }
-        
+
         // 存储信息
         try {
             File storageDir = StorageHelper.getVideoDir(this);
@@ -5299,17 +5849,17 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             sb.append("\"availableSpaceBytes\":0,");
             sb.append("\"availableSpaceText\":\"未知\",");
         }
-        
+
         // 配置信息
         sb.append("\"carModel\":\"").append(escapeJsonString(appConfig.getCarModel())).append("\",");
         sb.append("\"segmentDurationMinutes\":").append(appConfig.getSegmentDurationMinutes()).append(",");
         sb.append("\"resolution\":\"").append(escapeJsonString(appConfig.getTargetResolution())).append("\",");
-        
+
         // 相机状态
         int connectedCameras = cameraManager != null ? cameraManager.getConnectedCameraCount() : 0;
         sb.append("\"connectedCameras\":").append(connectedCameras).append(",");
         sb.append("\"totalCameras\":").append(configuredCameraCount).append(",");
-        
+
         // App 信息
         try {
             String versionName = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
@@ -5317,14 +5867,14 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         } catch (Exception e) {
             sb.append("\"appVersion\":\"unknown\",");
         }
-        
+
         // 时间戳
         sb.append("\"timestamp\":").append(System.currentTimeMillis());
-        
+
         sb.append("}");
         return sb.toString();
     }
-    
+
     /**
      * 转义 JSON 字符串
      */
@@ -5338,7 +5888,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
                   .replace("\r", "\\r")
                   .replace("\t", "\\t");
     }
-    
+
     /**
      * 设置亮度/降噪调节启用状态
      * @param enabled true 表示启用
@@ -5433,22 +5983,22 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             }
         }
     }
-    
+
     // ==================== 静态实例访问 ====================
-    
+
     /**
      * 获取 MainActivity 实例
      * 用于 CameraForegroundService 检查 Activity 是否在运行
-     * 
+     *
      * @return MainActivity 实例，如果 Activity 未创建或已销毁则返回 null
      */
     public static MainActivity getInstance() {
         return instance;
     }
-    
+
     /**
      * 显示摄像头预览悬浮窗
-     * 
+     *
      * @param cameraPosition 要显示的摄像头位置（front/back/left/right）
      */
     public void showCameraPreviewFloating(String cameraPosition) {
@@ -5460,13 +6010,13 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
             startActivity(intent);
             return;
         }
-        
+
         // TODO: CameraPreviewFloatingService 尚未实现
         // CameraPreviewFloatingService.start(this, cameraPosition);
         AppLog.d(TAG, "Camera preview floating not implemented yet for: " + cameraPosition);
         Toast.makeText(this, "摄像头预览悬浮窗功能尚未实现", Toast.LENGTH_SHORT).show();
     }
-    
+
     /**
      * 关闭摄像头预览悬浮窗
      */

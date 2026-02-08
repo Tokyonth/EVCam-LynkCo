@@ -53,14 +53,14 @@ public class SettingsFragment extends Fragment {
     // private SwitchMaterial preventSleepSwitch;
     private SwitchMaterial recordingStatsSwitch;
     private SwitchMaterial timestampWatermarkSwitch;
-    
+
     // 预览画面矫正相关
     private SwitchMaterial previewCorrectionSwitch;
     private LinearLayout previewCorrectionButtonsLayout;
     private Button openPreviewCorrectionFloatingButton;
     private Button resetPreviewCorrectionButton;
     private PreviewCorrectionFloatingWindow previewCorrectionFloatingWindow;
-    
+
     private AppConfig appConfig;
     
     // 悬浮窗相关
@@ -76,7 +76,7 @@ public class SettingsFragment extends Fragment {
     // 车型配置相关
     private Spinner carModelSpinner;
     private Button customCameraConfigButton;
-    private static final String[] CAR_MODEL_OPTIONS = {"银河E5", "银河E5-多按钮", "银河L6/L7", "银河L7-多按钮", "26款星舰7", "手机", "自定义车型"};
+    private static final String[] CAR_MODEL_OPTIONS = {"领克07/08", "领克08加包", "银河E5", "银河E5-多按钮", "银河L6/L7", "银河L7-多按钮", "手机", "自定义车型"};
     private boolean isInitializingCarModel = false;
     private String lastAppliedCarModel = null;
     
@@ -116,7 +116,7 @@ public class SettingsFragment extends Fragment {
     private android.widget.CheckBox cbRecordCameraLeft;
     private android.widget.CheckBox cbRecordCameraRight;
     private boolean isInitializingRecordingCameraSelection = false;
-    
+
     // 版本更新相关
     private TextView currentVersionText;
     private Button checkUpdateButton;
@@ -219,7 +219,7 @@ public class SettingsFragment extends Fragment {
 
         // 初始化版本更新功能
         initVersionUpdate(view);
-        
+
         // 初始化使用提示入口
         Button btnUsageGuide = view.findViewById(R.id.btn_usage_guide);
         btnUsageGuide.setOnClickListener(v -> showUsageGuideDialog());
@@ -399,7 +399,7 @@ public class SettingsFragment extends Fragment {
 
         // 初始化悬浮窗设置
         initFloatingWindowSettings(view);
-        
+
         // 沉浸式状态栏兼容
         View toolbar = view.findViewById(R.id.toolbar);
         if (toolbar != null) {
@@ -867,21 +867,24 @@ public class SettingsFragment extends Fragment {
                 String modelName;
                 
                 if (position == 0) {
+                    newModel = AppConfig.CAR_MODEL_LYNKCO_07;
+                    modelName = "领克07/08";
+                } else if (position == 1) {
+                    newModel = AppConfig.CAR_MODEL_LYNKCO_08_PLUS;
+                    modelName = "领克08加包";
+                } else if (position == 2) {
                     newModel = AppConfig.CAR_MODEL_GALAXY_E5;
                     modelName = "银河E5";
-                } else if (position == 1) {
+                } else if (position == 3) {
                     newModel = AppConfig.CAR_MODEL_E5_MULTI;
                     modelName = "银河E5-多按钮";
-                } else if (position == 2) {
+                } else if (position == 4) {
                     newModel = AppConfig.CAR_MODEL_L7;
                     modelName = "银河L6/L7";
-                } else if (position == 3) {
+                } else if (position == 5) {
                     newModel = AppConfig.CAR_MODEL_L7_MULTI;
                     modelName = "银河L7-多按钮";
-                } else if (position == 4) {
-                    newModel = AppConfig.CAR_MODEL_XINGHAN_7;
-                    modelName = "26款星舰7";
-                } else if (position == 5) {
+                } else if (position == 6) {
                     newModel = AppConfig.CAR_MODEL_PHONE;
                     modelName = "手机";
                 } else {
@@ -889,8 +892,8 @@ public class SettingsFragment extends Fragment {
                     modelName = "自定义车型";
                 }
 
-                // 仅自定义车型显示配置按钮
-                updateCustomConfigButtonVisibility(position == 6);
+                // 自定义车型和领克08加包显示配置按钮（领克08加包可微调摄像头映射）
+                updateCustomConfigButtonVisibility(position == 1 || position == 7);
 
                 if (isInitializingCarModel) {
                     return;
@@ -903,6 +906,12 @@ public class SettingsFragment extends Fragment {
                 lastAppliedCarModel = newModel;
                 appConfig.setCarModel(newModel);
                 
+                // 领克08加包：切换时写入默认映射（0+6，1/2/4/5无输出）
+                if (AppConfig.CAR_MODEL_LYNKCO_08_PLUS.equals(newModel)) {
+                    appConfig.setCameraId("front", "0");
+                    appConfig.setCameraId("back", "6");
+                }
+
                 // 切换车型时重置录制摄像头选择为全选（避免之前的设置导致无法录制）
                 appConfig.resetRecordingCameraSelection();
                 
@@ -920,19 +929,23 @@ public class SettingsFragment extends Fragment {
         });
         
         String currentModel = appConfig.getCarModel();
-        int selectedIndex = 0;
-        if (AppConfig.CAR_MODEL_E5_MULTI.equals(currentModel)) {
+        int selectedIndex = 0;  // 默认领克07/08
+        if (AppConfig.CAR_MODEL_LYNKCO_07.equals(currentModel)) {
+            selectedIndex = 0;
+        } else if (AppConfig.CAR_MODEL_LYNKCO_08_PLUS.equals(currentModel)) {
             selectedIndex = 1;
-        } else if (AppConfig.CAR_MODEL_L7.equals(currentModel)) {
+        } else if (AppConfig.CAR_MODEL_GALAXY_E5.equals(currentModel)) {
             selectedIndex = 2;
-        } else if (AppConfig.CAR_MODEL_L7_MULTI.equals(currentModel)) {
+        } else if (AppConfig.CAR_MODEL_E5_MULTI.equals(currentModel)) {
             selectedIndex = 3;
-        } else if (AppConfig.CAR_MODEL_XINGHAN_7.equals(currentModel)) {
+        } else if (AppConfig.CAR_MODEL_L7.equals(currentModel)) {
             selectedIndex = 4;
-        } else if (AppConfig.CAR_MODEL_PHONE.equals(currentModel)) {
+        } else if (AppConfig.CAR_MODEL_L7_MULTI.equals(currentModel)) {
             selectedIndex = 5;
-        } else if (AppConfig.CAR_MODEL_CUSTOM.equals(currentModel)) {
+        } else if (AppConfig.CAR_MODEL_PHONE.equals(currentModel)) {
             selectedIndex = 6;
+        } else if (AppConfig.CAR_MODEL_CUSTOM.equals(currentModel)) {
+            selectedIndex = 7;
         }
         carModelSpinner.setSelection(selectedIndex);
         
@@ -1833,40 +1846,40 @@ public class SettingsFragment extends Fragment {
     }
     
     // ==================== 版本更新相关方法 ====================
-    
+
     /**
      * 初始化版本更新功能
      */
     private void initVersionUpdate(View view) {
         currentVersionText = view.findViewById(R.id.tv_current_version);
         checkUpdateButton = view.findViewById(R.id.btn_check_update);
-        
+
         if (currentVersionText == null || checkUpdateButton == null || getContext() == null) {
             return;
         }
-        
+
         versionUpdateManager = new VersionUpdateManager(getContext());
-        
+
         // 显示当前版本号
         String currentVersion = versionUpdateManager.getCurrentVersion();
         currentVersionText.setText("当前版本：v" + currentVersion);
-        
+
         // 设置检查更新按钮点击事件（直接检查，已有默认服务器）
         checkUpdateButton.setOnClickListener(v -> performCheckUpdate());
-        
+
         // 长按可以修改更新服务器地址（高级用户）
         checkUpdateButton.setOnLongClickListener(v -> {
             showUpdateServerConfigDialog();
             return true;
         });
     }
-    
+
     /**
      * 显示更新服务器配置对话框
      */
     private void showUpdateServerConfigDialog() {
         if (getContext() == null) return;
-        
+
         EditText inputEditText = new EditText(getContext());
         inputEditText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         inputEditText.setHint("例如：https://example.com/update/");
@@ -1874,13 +1887,13 @@ public class SettingsFragment extends Fragment {
         inputEditText.setTextColor(ContextCompat.getColor(getContext(), R.color.text_primary));
         inputEditText.setHintTextColor(ContextCompat.getColor(getContext(), R.color.text_secondary));
         inputEditText.setBackgroundResource(R.drawable.edit_text_background);
-        
+
         // 显示当前设置的地址
         String currentUrl = appConfig.getUpdateServerUrl();
         if (currentUrl != null) {
             inputEditText.setText(currentUrl);
         }
-        
+
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(getContext(), R.style.Theme_Cam_MaterialAlertDialog)
                 .setTitle("配置更新服务器")
                 .setMessage("请输入更新服务器地址。\n\n服务器目录应包含：\n• version.txt（版本号文件）\n• EVCam.apk（安装包）")
@@ -1905,17 +1918,17 @@ public class SettingsFragment extends Fragment {
                 .setNegativeButton("取消", null)
                 .show();
     }
-    
+
     /**
      * 执行版本检查
      */
     private void performCheckUpdate() {
         if (getContext() == null || versionUpdateManager == null) return;
-        
+
         // 禁用按钮防止重复点击
         checkUpdateButton.setEnabled(false);
         checkUpdateButton.setText("检查中...");
-        
+
         versionUpdateManager.checkUpdate(new VersionUpdateManager.UpdateCheckCallback() {
             @Override
             public void onUpdateAvailable(String newVersion) {
@@ -1923,14 +1936,14 @@ public class SettingsFragment extends Fragment {
                 checkUpdateButton.setText("检查 →");
                 showUpdateAvailableDialog(newVersion);
             }
-            
+
             @Override
             public void onNoUpdate() {
                 checkUpdateButton.setEnabled(true);
                 checkUpdateButton.setText("检查 →");
                 Toast.makeText(getContext(), "已是最新版本", Toast.LENGTH_SHORT).show();
             }
-            
+
             @Override
             public void onError(String error) {
                 checkUpdateButton.setEnabled(true);
@@ -1939,16 +1952,16 @@ public class SettingsFragment extends Fragment {
             }
         });
     }
-    
+
     /**
      * 显示发现新版本对话框
      */
     private void showUpdateAvailableDialog(String newVersion) {
         if (getContext() == null) return;
-        
+
         String currentVersion = versionUpdateManager.getCurrentVersion();
         String message = "当前版本：v" + currentVersion + "\n最新版本：v" + newVersion + "\n\n是否下载新版本？";
-        
+
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(getContext(), R.style.Theme_Cam_MaterialAlertDialog)
                 .setTitle("发现新版本")
                 .setMessage(message)
@@ -1958,13 +1971,13 @@ public class SettingsFragment extends Fragment {
                 .setNegativeButton("稍后再说", null)
                 .show();
     }
-    
+
     /**
      * 开始下载 APK
      */
     private void startDownload(String newVersion) {
         if (getContext() == null) return;
-        
+
         // 创建下载进度对话框
         android.app.ProgressDialog progressDialog = new android.app.ProgressDialog(getContext());
         progressDialog.setTitle("下载更新");
@@ -1978,19 +1991,19 @@ public class SettingsFragment extends Fragment {
             dialog.dismiss();
         });
         progressDialog.show();
-        
+
         versionUpdateManager.downloadApk(newVersion, new VersionUpdateManager.DownloadCallback() {
             @Override
             public void onProgress(int progress) {
                 progressDialog.setProgress(progress);
             }
-            
+
             @Override
             public void onComplete(java.io.File apkFile) {
                 progressDialog.dismiss();
                 showDownloadCompleteDialog(apkFile, newVersion);
             }
-            
+
             @Override
             public void onError(String error) {
                 progressDialog.dismiss();
@@ -2000,13 +2013,13 @@ public class SettingsFragment extends Fragment {
             }
         });
     }
-    
+
     /**
      * 显示下载完成对话框（提供 ADB 安装和手动安装两种方式）
      */
     private void showDownloadCompleteDialog(java.io.File apkFile, String newVersion) {
         if (getContext() == null) return;
-        
+
         String filePath = apkFile.getAbsolutePath();
         // 简化路径显示
         String displayPath = filePath;
@@ -2014,11 +2027,11 @@ public class SettingsFragment extends Fragment {
         if (filePath.startsWith(internalRoot)) {
             displayPath = filePath.replace(internalRoot, "内部存储");
         }
-        
+
         String message = "EVCam v" + newVersion + " 已下载完成！\n\n" +
                 "文件位置：\n" + displayPath + "\n\n" +
                 "请选择安装方式：";
-        
+
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(getContext(), R.style.Theme_Cam_MaterialAlertDialog)
                 .setTitle("下载完成")
                 .setMessage(message)
@@ -2033,27 +2046,27 @@ public class SettingsFragment extends Fragment {
                 .setCancelable(false)
                 .show();
     }
-    
+
     /**
      * 通过 ADB 安装 APK（弹出日志对话框显示进度）
      */
     private void startAdbInstall(java.io.File apkFile) {
         if (getContext() == null) return;
-        
+
         // 创建可滚动的日志视图
         android.widget.ScrollView scrollView = new android.widget.ScrollView(getContext());
         scrollView.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         // 限制最大高度，防止对话框过大
         scrollView.setMinimumHeight(300);
-        
+
         TextView logView = new TextView(getContext());
         logView.setPadding(48, 24, 48, 24);
         logView.setTextSize(12);
         logView.setTypeface(android.graphics.Typeface.MONOSPACE);
         logView.setTextColor(ContextCompat.getColor(getContext(), R.color.text_primary));
         scrollView.addView(logView);
-        
+
         androidx.appcompat.app.AlertDialog dialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(
                 getContext(), R.style.Theme_Cam_MaterialAlertDialog)
                 .setTitle("ADB 安装更新")
@@ -2062,10 +2075,10 @@ public class SettingsFragment extends Fragment {
                 .setNegativeButton("关闭", null)
                 .create();
         dialog.show();
-        
+
         // 安装期间禁用关闭按钮
         dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
-        
+
         AdbPermissionHelper adbHelper = new AdbPermissionHelper(getContext());
         adbHelper.installApk(apkFile.getAbsolutePath(), new AdbPermissionHelper.Callback() {
             @Override
@@ -2074,7 +2087,7 @@ public class SettingsFragment extends Fragment {
                 logView.append(message + "\n");
                 scrollView.post(() -> scrollView.fullScroll(View.FOCUS_DOWN));
             }
-            
+
             @Override
             public void onComplete(boolean allSuccess) {
                 if (dialog.isShowing()) {
@@ -2091,7 +2104,7 @@ public class SettingsFragment extends Fragment {
             }
         });
     }
-    
+
     // ==================== 日志上传相关方法 ====================
     
     /**
