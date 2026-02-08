@@ -3970,7 +3970,7 @@ public class MainActivity extends AppCompatActivity implements WechatRemoteManag
         AppLog.d(TAG, "息屏状态广播接收器已注册");
 
         // 初始化后台切换广播接收器
-        initBackgroundCommandReceiver();
+       //  initBackgroundCommandReceiver();
     }
 
     /**
